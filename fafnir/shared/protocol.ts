@@ -394,12 +394,20 @@ export interface WorthHistory {
   points: WorthPoint[];
 }
 
-/** A spending category's limit for a month, in the currency the user thinks of it in. */
+/**
+ * A budget is a limit for each month, or for the whole calendar year. A yearly one always starts in
+ * January, and covers the months of its year until a later budget for the category.
+ */
+export const BUDGET_PERIODS = ["month", "year"] as const;
+export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
+
+/** A spending category's limit, in the currency the user thinks of it in. */
 export interface Budget {
+  period: BudgetPeriod;
   currency: "USD" | "BRL";
   /** In the currency's smallest unit. */
   amount: number;
-  /** The month it was set from; it holds until it is changed. */
+  /** The month it was set from (January for a yearly one); it holds until it is changed. */
   from: string;
 }
 
@@ -407,7 +415,10 @@ export interface Budget {
 export interface BudgetLine {
   category: string;
   budget: Budget | null;
-  /** In the budget's currency (US cents without a budget). */
+  /**
+   * In the budget's currency (US cents without a budget). Against a yearly budget, the year so far: from
+   * January through the end of the month.
+   */
   spent: number;
   /** In US cents, at the rates of the days it was spent. */
   spentUsd: number;
@@ -420,9 +431,13 @@ export interface Budgets {
   lines: BudgetLine[];
 }
 
-/** Setting a budget from a month on. A null amount removes it from that month on. */
+/**
+ * Setting a budget from a month on. A yearly one is set from January of the month's year, and replaces
+ * the category's budgets from later months of that year. A null amount removes it from that month on.
+ */
 export interface BudgetChange {
   month: string;
+  period: BudgetPeriod;
   currency: "USD" | "BRL";
   amount: number | null;
 }

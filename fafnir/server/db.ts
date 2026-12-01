@@ -145,6 +145,10 @@ const migrations: ((db: DatabaseSync) => void)[] = [
       ) WITHOUT ROWID;
     `);
   },
+  // v7: yearly budgets. A row is a limit for each month or, starting in January, for the whole year.
+  (db) => {
+    db.exec(`ALTER TABLE budgets ADD COLUMN period TEXT NOT NULL DEFAULT 'month'`); // month or year
+  },
 ];
 
 /** Opens (creating if needed) the database at `file`, or ":memory:", at the latest schema. */

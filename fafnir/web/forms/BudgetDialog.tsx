@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import type { BudgetChange, BudgetLine } from "../../shared/protocol.ts";
+import type { BudgetChange, BudgetLine, BudgetPeriod } from "../../shared/protocol.ts";
 import { api, describeError } from "../api.ts";
 import { parseAmount, plainAmount, showMonth } from "../format.ts";
 import { Dialog } from "../ui/Dialog.tsx";
 import { AmountInput } from "./AmountInput.tsx";
 
-/** Sets, changes or removes a spending category's monthly budget, from a month on. */
+/** Sets, changes or removes a spending category's budget, for each month or for the year, from a month on. */
 export function BudgetDialog({
   name,
   line,
@@ -20,12 +20,14 @@ export function BudgetDialog({
   onSaved: () => void;
 }) {
   const { budget } = line;
+  const [period, setPeriod] = useState<BudgetPeriod>(budget?.period ?? "month");
   const [currency, setCurrency] = useState<"USD" | "BRL">(budget?.currency ?? "BRL");
   const [text, setText] = useState(budget ? plainAmount(budget.amount, budget.currency) : "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const amount = parseAmount(text, currency);
+  const year = month.slice(0, 4);
 
   async function send(change: BudgetChange) {
     setError("");
@@ -42,18 +44,27 @@ export function BudgetDialog({
   function save(e: FormEvent) {
     e.preventDefault();
     if (amount === null || amount <= 0) return setError("Type the budget, like 1,500.00.");
-    void send({ month, currency, amount });
+    void send({ month, period, currency, amount });
   }
 
   return (
     <Dialog title={`Budget: ${name}`} onClose={onClose}>
       <form onSubmit={save} noValidate>
         <p className="lead">
-          A monthly limit for {name}, from {showMonth(month)} on. Earlier months keep the budget they had.
+          {period === "year"
+            ? `A limit for all of ${year} for ${name}, from ${year} on. It replaces any monthly budget set within ${year}.`
+            : `A monthly limit for ${name}, from ${showMonth(month)} on. Earlier months keep the budget they had.`}
         </p>
+        <label className="field">
+          <span>For</span>
+          <select value={period} onChange={(e) => setPeriod(e.target.value as BudgetPeriod)}>
+            <option value="month">Each month</option>
+            <option value="year">The whole year</option>
+          </select>
+        </label>
         <div className="two">
           <label className="field">
-            <span>Each month</span>
+            <span>{period === "year" ? "Each year" : "Each month"}</span>
             <AmountInput currency={currency} value={text} onChange={setText} />
           </label>
           <label className="field">
@@ -80,7 +91,7 @@ export function BudgetDialog({
                 type="button"
                 className="btn quiet"
                 disabled={saving}
-                onClick={() => void send({ month, currency: budget.currency, amount: null })}
+                onClick={() => void send({ month, period: "month", currency: budget.currency, amount: null })}
               >
                 No budget from {showMonth(month)}
               </button>
