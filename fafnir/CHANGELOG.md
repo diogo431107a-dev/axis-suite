@@ -4,6 +4,8 @@ What changed in Fafnir, newest first. Each version is tagged in git as `fafnir-v
 
 ## Unreleased
 
+## 2.1.0 — 2026-12-01
+
 - **Minor:** Yearly budgets: a spending category can have a limit for the whole year instead of each month, for spending that comes in lumps like IPVA, insurance or travel. Spending shows the year so far against it. Budgets you already have stay monthly.
 
 ## 2.0.1 — 2026-11-26
