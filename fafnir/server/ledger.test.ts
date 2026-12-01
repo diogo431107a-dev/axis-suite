@@ -1765,23 +1765,33 @@ describe("budgets", () => {
 
   it("applies from its month until it's changed, and past months keep theirs", () => {
     const food = category("Food");
-    ledger.setBudget(ME, food, { month: "2026-08", currency: "BRL", amount: 150_000 });
-    ledger.setBudget(ME, food, { month: "2026-10", currency: "BRL", amount: 120_000 });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-08", currency: "BRL", amount: 150_000 });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "BRL", amount: 120_000 });
     expect(line("2026-07", food).budget).toBeNull();
-    expect(line("2026-08", food).budget).toEqual({ currency: "BRL", amount: 150_000, from: "2026-08" });
-    expect(line("2026-09", food).budget).toEqual({ currency: "BRL", amount: 150_000, from: "2026-08" });
+    expect(line("2026-08", food).budget).toEqual({
+      period: "month",
+      currency: "BRL",
+      amount: 150_000,
+      from: "2026-08",
+    });
+    expect(line("2026-09", food).budget).toEqual({
+      period: "month",
+      currency: "BRL",
+      amount: 150_000,
+      from: "2026-08",
+    });
     expect(line("2026-10", food).budget!.amount).toBe(120_000);
     expect(line("2027-03", food).budget!.amount).toBe(120_000);
   });
 
   it("is removed from a month on, and can come back", () => {
     const food = category("Food");
-    ledger.setBudget(ME, food, { month: "2026-08", currency: "BRL", amount: 150_000 });
-    ledger.setBudget(ME, food, { month: "2026-10", currency: "BRL", amount: null });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-08", currency: "BRL", amount: 150_000 });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "BRL", amount: null });
     expect(line("2026-09", food).budget).not.toBeNull();
     expect(line("2026-10", food).budget).toBeNull();
-    ledger.setBudget(ME, food, { month: "2026-12", currency: "USD", amount: 30_000 });
-    expect(line("2026-12", food).budget).toEqual({ currency: "USD", amount: 30_000, from: "2026-12" });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-12", currency: "USD", amount: 30_000 });
+    expect(line("2026-12", food).budget).toEqual({ period: "month", currency: "USD", amount: 30_000, from: "2026-12" });
   });
 
   it("counts spending in reais as typed against a budget in reais, and converts the rest at its day's rate", () => {
@@ -1789,7 +1799,7 @@ describe("budgets", () => {
     const brl = addAccount("Itaú", "BRL", "bank", 1_000_000);
     const usd = addAccount("Chase", "USD", "bank", 100_000);
     const btc = addAccount("Sparrow BTC", "BTC", "crypto", 100_000_000);
-    ledger.setBudget(ME, food, { month: "2026-10", currency: "BRL", amount: 150_000 });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "BRL", amount: 150_000 });
     const spend = (account: string, amount: number) =>
       ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account, other: food, amount });
     spend(brl, 10_000);
@@ -1803,7 +1813,7 @@ describe("budgets", () => {
     const food = category("Food");
     const fun = category("Fun");
     const brl = addAccount("Itaú", "BRL", "bank", 1_000_000);
-    ledger.setBudget(ME, food, { month: "2026-10", currency: "USD", amount: 30_000 });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "USD", amount: 30_000 });
     ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account: brl, other: food, amount: 10_000 });
     ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account: brl, other: fun, amount: 5_000 });
     // The rate moves afterwards: the dollars stay as they were saved.
@@ -1815,7 +1825,7 @@ describe("budgets", () => {
   it("says when a rate is missing rather than guess", () => {
     const food = category("Food");
     const usd = addAccount("Chase", "USD", "bank", 100_000);
-    ledger.setBudget(ME, food, { month: "2026-10", currency: "BRL", amount: 150_000 });
+    ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "BRL", amount: 150_000 });
     ledger.addEntry(ME, { id: id(), kind: "spent", date: DAY, account: usd, other: food, amount: 2_000 });
     rate = null;
     expect(line("2026-10", food)).toMatchObject({ spent: 0, spentUsd: 2_000, missingRate: true });
@@ -1824,7 +1834,9 @@ describe("budgets", () => {
   it("is only for spending categories, in dollars or reais, and within limits", () => {
     const bank = addAccount("Itaú", "BRL");
     const set = (categoryId: string, input: Partial<Parameters<typeof ledger.setBudget>[2]>) =>
-      code(() => ledger.setBudget(ME, categoryId, { month: "2026-10", currency: "BRL", amount: 100, ...input }));
+      code(() =>
+        ledger.setBudget(ME, categoryId, { period: "month", month: "2026-10", currency: "BRL", amount: 100, ...input }),
+      );
     expect(set(category("Salary"), {})).toBe("not-found");
     expect(set(bank, {})).toBe("not-found");
     expect(set(category("Food"), { currency: "BTC" as "USD" })).toBe("invalid");
@@ -1832,18 +1844,87 @@ describe("budgets", () => {
     expect(set(category("Food"), { amount: 1.5 })).toBe("invalid");
     expect(set(category("Food"), { amount: 1e18 })).toBe("invalid");
     expect(set(category("Food"), { month: "2026-13" })).toBe("invalid");
+    expect(set(category("Food"), { period: "week" as "year" })).toBe("invalid");
+  });
+
+  describe("for the year", () => {
+    const yearly = (categoryId: string, month: string, amount: number | null, currency: "USD" | "BRL" = "BRL") =>
+      ledger.setBudget(ME, categoryId, { period: "year", month, currency, amount });
+
+    it("covers its whole year from January, and holds into the next ones", () => {
+      const travel = category("Shopping");
+      yearly(travel, "2026-06", 2_000_000);
+      const budget = { period: "year", currency: "BRL", amount: 2_000_000, from: "2026-01" };
+      expect(line("2025-12", travel).budget).toBeNull();
+      expect(line("2026-01", travel).budget).toEqual(budget);
+      expect(line("2026-11", travel).budget).toEqual(budget);
+      expect(line("2027-03", travel).budget).toEqual(budget);
+      // Changing it changes it for the whole year.
+      yearly(travel, "2026-09", 2_500_000);
+      expect(line("2026-02", travel).budget!.amount).toBe(2_500_000);
+    });
+
+    it("counts the year so far, through the month shown, as a monthly budget would", () => {
+      const travel = category("Shopping");
+      const brl = addAccount("Itaú", "BRL", "bank", 10_000_000);
+      const usd = addAccount("Chase", "USD", "bank", 1_000_000);
+      const spend = (account: string, date: string, amount: number) =>
+        ledger.addEntry(ME, { id: id(), kind: "spent", date, account, other: travel, amount });
+      spend(brl, "2025-12-20", 99_900);
+      spend(brl, "2026-02-10", 100_000);
+      // $40 at a rate of 5 is R$ 200.
+      spend(usd, "2026-06-10", 4_000);
+      spend(brl, "2026-10-05", 50_000);
+      yearly(travel, "2026-10", 2_000_000);
+      expect(line("2026-01", travel)).toMatchObject({ spent: 0 });
+      expect(line("2026-06", travel)).toMatchObject({ spent: 120_000, spentUsd: 24_000, missingRate: false });
+      expect(line("2026-10", travel)).toMatchObject({ spent: 170_000, spentUsd: 34_000 });
+      // In dollars, the fixed dollars.
+      yearly(travel, "2026-10", 1_000_000, "USD");
+      expect(line("2026-10", travel)).toMatchObject({ spent: 34_000 });
+    });
+
+    it("replaces the budgets of later months in its year, and leaves other years alone", () => {
+      const food = category("Food");
+      const month = (m: string, amount: number | null) =>
+        ledger.setBudget(ME, food, { period: "month", month: m, currency: "BRL", amount });
+      month("2025-11", 100_000);
+      month("2026-03", 150_000);
+      month("2026-08", 170_000);
+      yearly(food, "2026-10", 1_800_000);
+      expect(line("2025-12", food).budget).toMatchObject({ period: "month", amount: 100_000 });
+      expect(line("2026-08", food).budget).toMatchObject({ period: "year", amount: 1_800_000 });
+      expect(db.prepare("SELECT from_month FROM budgets WHERE category = ? ORDER BY from_month").all(food)).toEqual([
+        { from_month: "2025-11" },
+        { from_month: "2026-01" },
+      ]);
+    });
+
+    it("gives way to a monthly budget, or none, from a later month", () => {
+      const food = category("Food");
+      yearly(food, "2026-03", 1_800_000);
+      ledger.setBudget(ME, food, { period: "month", month: "2026-08", currency: "BRL", amount: 150_000 });
+      expect(line("2026-07", food).budget).toMatchObject({ period: "year", amount: 1_800_000 });
+      expect(line("2026-08", food).budget).toMatchObject({ period: "month", amount: 150_000 });
+
+      const fun = category("Fun");
+      yearly(fun, "2026-03", 500_000);
+      yearly(fun, "2026-10", null);
+      expect(line("2026-09", fun).budget).toMatchObject({ period: "year" });
+      expect(line("2026-10", fun).budget).toBeNull();
+    });
   });
 
   it("keeps each user's budgets apart, and goes with its category", () => {
     const food = category("Food");
-    ledger.setBudget(ME, food, { month: "2026-10", currency: "BRL", amount: 100 });
-    expect(code(() => ledger.setBudget("freya", food, { month: "2026-10", currency: "BRL", amount: 100 }))).toBe(
-      "not-found",
-    );
+    ledger.setBudget(ME, food, { period: "month", month: "2026-10", currency: "BRL", amount: 100 });
+    expect(
+      code(() => ledger.setBudget("freya", food, { period: "month", month: "2026-10", currency: "BRL", amount: 100 })),
+    ).toBe("not-found");
     expect(ledger.budgets("freya", "2026-10").lines.every((l) => l.budget === null)).toBe(true);
     const snack = id();
     ledger.addCategory(ME, { id: snack, name: "Snacks", kind: "expense" });
-    ledger.setBudget(ME, snack, { month: "2026-10", currency: "BRL", amount: 100 });
+    ledger.setBudget(ME, snack, { period: "month", month: "2026-10", currency: "BRL", amount: 100 });
     ledger.removeAccount(ME, snack);
     expect(db.prepare("SELECT COUNT(*) AS n FROM budgets WHERE category = ?").get(snack)).toEqual({ n: 0 });
   });
@@ -1900,6 +1981,31 @@ describe("the upgrade to coins", () => {
       rate: { currency: "BRL", value: 5, source: "Banco Central (PTAX)" },
     });
   });
+
+  it("keeps the budgets there were as monthly ones", () => {
+    const old = new DatabaseSync(":memory:");
+    old.exec("PRAGMA foreign_keys = ON");
+    migrate(old, 6);
+    const at = "2026-10-01T00:00:00Z";
+    old.prepare("INSERT INTO books (owner, created_at) VALUES ('odin', ?)").run(at);
+    old
+      .prepare(
+        "INSERT INTO accounts (id, owner, name, kind, created_at, updated_at) VALUES ('food', 'odin', 'Food', 'expense', ?, ?)",
+      )
+      .run(at, at);
+    old
+      .prepare(
+        "INSERT INTO budgets (owner, category, from_month, currency, amount, updated_at) VALUES ('odin', 'food', '2026-08', 'BRL', 150000, ?)",
+      )
+      .run(at);
+
+    migrate(old);
+
+    const line = createLedger(old, () => null)
+      .budgets("odin", "2026-10")
+      .lines.find((l) => l.category === "food");
+    expect(line!.budget).toEqual({ period: "month", currency: "BRL", amount: 150_000, from: "2026-08" });
+  });
 });
 
 describe("Check balance", () => {
@@ -1951,7 +2057,7 @@ describe("double entry", () => {
 describe("removed users", () => {
   it("lose their books; others and the rates stay", () => {
     addAccount("Itaú", "BRL", "bank", 100);
-    ledger.setBudget(ME, category("Food"), { month: "2026-10", currency: "BRL", amount: 100 });
+    ledger.setBudget(ME, category("Food"), { period: "month", month: "2026-10", currency: "BRL", amount: 100 });
     ledger.load("freya", "2026-10");
     db.prepare(
       "INSERT INTO rates (date, base, quote, value, source, fetched_at) VALUES (?, 'USD', 'BRL', 5, 'test', 'now')",

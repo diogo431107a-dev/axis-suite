@@ -10,7 +10,7 @@ const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "O
 const wholeDollars = (cents: number) =>
   cents === 0 ? "—" : `${cents < 0 ? "−" : ""}$${Math.round(Math.abs(cents) / 100).toLocaleString("en-US")}`;
 
-function BudgetRow({ name, line, onSet }: { name: string; line: BudgetLine; onSet: () => void }) {
+function BudgetRow({ name, line, month, onSet }: { name: string; line: BudgetLine; month: string; onSet: () => void }) {
   const { budget, spent, spentUsd, missingRate } = line;
   if (!budget) {
     return (
@@ -27,6 +27,8 @@ function BudgetRow({ name, line, onSet }: { name: string; line: BudgetLine; onSe
   }
   const share = spent / budget.amount;
   const over = spent > budget.amount;
+  // A yearly budget is measured against the year so far.
+  const yearly = budget.period === "year";
   return (
     <li className="budget-row">
       <div className="budget-top">
@@ -34,7 +36,11 @@ function BudgetRow({ name, line, onSet }: { name: string; line: BudgetLine; onSe
           {name}
         </button>
         <span className="amount">
-          {money(spent, budget.currency)} <small className="muted">of {money(budget.amount, budget.currency)}</small>
+          {money(spent, budget.currency)}{" "}
+          <small className="muted">
+            of {money(budget.amount, budget.currency)}
+            {yearly && ` in ${month.slice(0, 4)}`}
+          </small>
         </span>
       </div>
       <span className={`meter ${over ? "over" : ""}`} aria-hidden>
@@ -47,7 +53,7 @@ function BudgetRow({ name, line, onSet }: { name: string; line: BudgetLine; onSe
             {money(spent - budget.amount, budget.currency)}
           </>
         ) : (
-          `${money(budget.amount - spent, budget.currency)} left`
+          `${money(budget.amount - spent, budget.currency)} left${yearly ? " this year" : ""}`
         )}
         {missingRate && " · some spending isn't counted for want of a rate"}
       </small>
@@ -131,19 +137,32 @@ export function Spending({
                 <h3>Budgets</h3>
                 <ul className="budgets">
                   {budgeted.map((l) => (
-                    <BudgetRow key={l.category} name={name(l)} line={l} onSet={() => onBudget(l, month, name(l))} />
+                    <BudgetRow
+                      key={l.category}
+                      name={name(l)}
+                      line={l}
+                      month={month}
+                      onSet={() => onBudget(l, month, name(l))}
+                    />
                   ))}
                 </ul>
               </>
             ) : (
               <p className="muted">
-                A budget is a monthly limit for a category, in reais or dollars. Pick a category below to set one.
+                A budget is a limit for a category, each month or for the whole year, in reais or dollars. Pick a
+                category below to set one.
               </p>
             )}
             <h3>{budgeted.length > 0 ? "Without a budget" : "Spending"}</h3>
             <ul className="budgets">
               {others.map((l) => (
-                <BudgetRow key={l.category} name={name(l)} line={l} onSet={() => onBudget(l, month, name(l))} />
+                <BudgetRow
+                  key={l.category}
+                  name={name(l)}
+                  line={l}
+                  month={month}
+                  onSet={() => onBudget(l, month, name(l))}
+                />
               ))}
             </ul>
           </>

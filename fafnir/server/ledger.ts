@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { COINS, CURRENCY_INFO, fromUsdCents, isCoin, usdCents, type Coin } from "../shared/currencies.ts";
 import {
+  BUDGET_PERIODS,
   CATEGORY_KINDS,
   CURRENCIES,
   ENTRY_KINDS,
@@ -1479,7 +1480,7 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         .prepare("SELECT id, closed FROM accounts WHERE owner = ? AND kind = 'expense' ORDER BY name COLLATE NOCASE")
         .all(owner) as unknown as { id: string; closed: number }[];
       const inForce = db.prepare(`
-        SELECT currency, amount, from_month AS "from" FROM budgets
+        SELECT period, currency, amount, from_month AS "from" FROM budgets
         WHERE owner = ? AND category = ? AND from_month <= ? ORDER BY from_month DESC LIMIT 1
       `);
       const spending = db.prepare(`
@@ -1491,10 +1492,14 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
       const lines = [];
       for (const { id, closed } of categories) {
         const row = inForce.get(owner, id, month) as unknown as
-          { currency: Budget["currency"]; amount: number | null; from: string } | undefined;
-        const budget =
-          row && row.amount !== null ? { currency: row.currency, amount: row.amount, from: row.from } : null;
-        const posted = spending.all(owner, id, `${month}-01`, `${month}-31`) as unknown as {
+          { period: Budget["period"]; currency: Budget["currency"]; amount: number | null; from: string } | undefined;
+        const budget: Budget | null =
+          row && row.amount !== null
+            ? { period: row.period, currency: row.currency, amount: row.amount, from: row.from }
+            : null;
+        // Against a yearly budget, the year so far.
+        const first = budget?.period === "year" ? `${month.slice(0, 4)}-01-01` : `${month}-01`;
+        const posted = spending.all(owner, id, first, `${month}-31`) as unknown as {
           date: IsoDate;
           currency: Currency;
           amount: number;
@@ -1529,15 +1534,31 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         const row = accountRow(owner, categoryId);
         if (!row || row.kind !== "expense") notFound("spending category");
         if (typeof input.month !== "string" || !isMonth(input.month)) invalid("That month isn't valid");
+        if (!BUDGET_PERIODS.includes(input.period)) invalid("A budget is for each month or for the year");
         if (input.currency !== "USD" && input.currency !== "BRL") invalid("A budget is in US dollars or reais");
         const amount = input.amount === null ? null : checkAmount(input.amount, "The budget", input.currency);
+        // Taking a budget away holds from the month it's done in. A yearly budget is for the whole year,
+        // so it starts in January and replaces what later months of that year had.
+        const yearly = amount !== null && input.period === "year";
+        const year = input.month.slice(0, 4);
+        const from = yearly ? `${year}-01` : input.month;
+        if (yearly) {
+          db.prepare("DELETE FROM budgets WHERE owner = ? AND category = ? AND from_month BETWEEN ? AND ?").run(
+            owner,
+            categoryId,
+            `${year}-02`,
+            `${year}-12`,
+          );
+        }
         db.prepare(
           `
-          INSERT INTO budgets (owner, category, from_month, currency, amount, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+          INSERT INTO budgets (owner, category, from_month, period, currency, amount, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT (owner, category, from_month) DO UPDATE
-            SET currency = excluded.currency, amount = excluded.amount, updated_at = excluded.updated_at
+            SET period = excluded.period, currency = excluded.currency, amount = excluded.amount,
+                updated_at = excluded.updated_at
         `,
-        ).run(owner, categoryId, input.month, input.currency, amount, now());
+        ).run(owner, categoryId, from, yearly ? "year" : "month", input.currency, amount, now());
       });
     },
 
@@ -1556,7 +1577,9 @@ export function createLedger(db: DatabaseSync, lookupRate: (currency: Currency, 
         entries: this.allEntries(owner),
         history: history.map((h) => ({ ...h, snapshot: JSON.parse(h.snapshot) as unknown })),
         budgets: db
-          .prepare("SELECT category, from_month, currency, amount FROM budgets WHERE owner = ? ORDER BY from_month")
+          .prepare(
+            "SELECT category, from_month, period, currency, amount FROM budgets WHERE owner = ? ORDER BY from_month",
+          )
           .all(owner),
       };
     },
