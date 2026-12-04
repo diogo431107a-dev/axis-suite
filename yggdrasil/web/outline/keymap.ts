@@ -51,6 +51,30 @@ function complete(o: Outliner, ids: string[], editing: boolean): void {
   }
 }
 
+/**
+ * Alt+Shift+Up / Down: collapses or expands everything inside the zoomed-in bullet, as one undo
+ * step. A caret or selection that would be folded out of sight moves to the bullet that hides it.
+ */
+function foldAll(o: Outliner, collapsed: boolean, focusId: string, editing: boolean): void {
+  const ctx = o.ctx();
+  const result = cmd.setAllCollapsed(ctx, collapsed);
+  if (!result) return;
+  // Worked out before the change, so that redo puts the focus there too. An open search shows
+  // all its bullets, collapsed or not, so then nothing disappears.
+  const folded = new Set(result.ops.map((op) => op.id));
+  const target =
+    collapsed && o.ui.view.filter === null
+      ? cmd.outermostHidden({ ...ctx, expanded: (id) => ctx.expanded(id) && !folded.has(id) }, focusId)
+      : focusId;
+  if (target === focusId) {
+    o.commit(result);
+  } else if (editing) {
+    o.commit({ ...result, caret: { id: target, offset: o.store.get(target)?.content.length ?? 0 } });
+  } else if (o.commit(result, { after: { kind: "blocks", ids: [target] } })) {
+    o.ui.select({ parentId: o.store.get(target)!.parentId, anchor: target, head: target }, [target]);
+  }
+}
+
 function zoomIn(o: Outliner, id: string): void {
   zoomTo(o, id);
   o.ui.setCaret(id, o.store.get(id)?.content.length ?? 0);
@@ -119,6 +143,10 @@ export function editorKeyDown(o: Outliner, e: Keys, ta: HTMLTextAreaElement, id:
     case "ArrowUp":
     case "ArrowDown": {
       const up = key === "ArrowUp";
+      if (e.altKey && e.shiftKey && !mod) {
+        foldAll(o, up, id, true);
+        return handled();
+      }
       if (mod && e.shiftKey && !e.altKey) {
         o.run((ctx) => (up ? cmd.moveUp(ctx, [id]) : cmd.moveDown(ctx, [id])));
         return handled();
@@ -256,7 +284,9 @@ export function selectionKeyDown(o: Outliner, e: Keys): void {
     case "ArrowDown": {
       const up = key === "ArrowUp";
       const ctx = o.ctx();
-      if (mod && e.shiftKey) {
+      if (e.altKey && e.shiftKey && !mod) {
+        foldAll(o, up, sel.head, false);
+      } else if (mod && e.shiftKey) {
         o.run((c) => (up ? cmd.moveUp(c, ids) : cmd.moveDown(c, ids)));
       } else if (mod) {
         o.commit({ ops: ids.flatMap((id) => cmd.setCollapsed(ctx, id, up)?.ops ?? []) });

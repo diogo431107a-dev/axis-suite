@@ -453,6 +453,60 @@ describe("other commands", () => {
     expect(cmd.setCollapsed(ctxOf(store), "E", true)).toBeNull();
   });
 
+  it("collapses every bullet with children, completed ones too, or expands them all", () => {
+    const store = build(
+      outline(`
+      A
+        B [x]
+          C
+        D [+]
+          F
+      E
+    `),
+    );
+    check(
+      store,
+      cmd.setAllCollapsed(ctxOf(store), true),
+      `
+      A [+]
+        B [+] [x]
+          C
+        D [+]
+          F
+      E
+    `,
+    );
+    expect(cmd.setAllCollapsed(ctxOf(store), true)).toBeNull();
+    check(
+      store,
+      cmd.setAllCollapsed(ctxOf(store), false),
+      `
+      A
+        B [x]
+          C
+        D
+          F
+      E
+    `,
+    );
+    expect(cmd.setAllCollapsed(ctxOf(store), false)).toBeNull();
+  });
+
+  it("folds only inside the zoomed-in bullet, leaving that bullet as it is", () => {
+    const store = build("A [+]\n  B\n    C\nE\n  G");
+    check(store, cmd.setAllCollapsed(ctxOf(store, "A"), true), "A [+]\n  B [+]\n    C\nE\n  G");
+    check(store, cmd.setAllCollapsed(ctxOf(store, "A"), false), "A [+]\n  B\n    C\nE\n  G");
+  });
+
+  it("finds the outermost bullet a hidden one is folded into", () => {
+    const store = build("A [+]\n  B [+]\n    C\nE");
+    expect(cmd.outermostHidden(ctxOf(store), "C")).toBe("A");
+    expect(cmd.outermostHidden(ctxOf(store, "A"), "C")).toBe("B");
+    expect(cmd.outermostHidden(ctxOf(store), "E")).toBe("E");
+    expect(cmd.outermostHidden(ctxOf(store), "A")).toBe("A");
+    expect(cmd.outermostHidden(ctxOf(store, "B"), "B")).toBe("B");
+  });
+
   it("duplicates a bullet with everything under it, right after it", () => {
     const store = build(
       outline(`

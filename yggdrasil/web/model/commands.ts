@@ -46,7 +46,7 @@ const get = (ctx: Ctx, id: string) => {
   return node;
 };
 
-const liveChildren = (ctx: Ctx, id: string) => ctx.children(id).filter((k) => ctx.get(k)?.deletedAt === null);
+const liveChildren = (ctx: Ctx, id: string | null) => ctx.children(id).filter((k) => ctx.get(k)?.deletedAt === null);
 
 // ---- Moving around --------------------------------------------------------------------------
 
@@ -296,6 +296,38 @@ export function setCollapsed(ctx: Ctx, id: string, collapsed: boolean): Result |
   const node = get(ctx, id);
   if (node.collapsed === collapsed || (collapsed && liveChildren(ctx, id).length === 0)) return null;
   return { ops: [{ op: "update", id, collapsed }] };
+}
+
+/**
+ * Alt+Shift+Up / Down: collapses every bullet with children inside the zoomed-in one (or the
+ * whole tree), or expands every collapsed one. The zoomed-in bullet itself is left as it is.
+ * Hidden completed bullets count too, so they are folded the same when shown again.
+ */
+export function setAllCollapsed(ctx: Ctx, collapsed: boolean): Result | null {
+  const ops: Op[] = [];
+  // A stack rather than recursion: an imported outline can be very deep.
+  const stack = [...liveChildren(ctx, ctx.root)];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const kids = liveChildren(ctx, id);
+    const node = get(ctx, id);
+    if (collapsed ? !node.collapsed && kids.length > 0 : node.collapsed) ops.push({ op: "update", id, collapsed });
+    for (const k of kids) stack.push(k);
+  }
+  return ops.length > 0 ? { ops } : null;
+}
+
+/**
+ * The outermost bullet above `id` (below the zoomed-in one) whose children are hidden, where the
+ * caret goes when `id` disappears into it; `id` itself if it is shown.
+ */
+export function outermostHidden(ctx: Ctx, id: string): string {
+  if (id === ctx.root) return id;
+  let result = id;
+  for (let cur = get(ctx, id).parentId; cur !== null && cur !== ctx.root; cur = get(ctx, cur).parentId) {
+    if (!ctx.expanded(cur)) result = cur;
+  }
+  return result;
 }
 
 /** Alt+S: stars the bullets, or unstars them if all are starred already. */

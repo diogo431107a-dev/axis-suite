@@ -58,6 +58,7 @@ Click any text to edit it; the caret lands on the character you clicked. A bulle
 | ↑ / ↓                               | Previous / next bullet, from the first / last line                                  |
 | Ctrl+Shift+↑ / ↓                    | Move the bullet up / down, out of its parent at either end                          |
 | Ctrl+↑ / Ctrl+↓                     | Collapse / expand                                                                   |
+| Alt+Shift+↑ / ↓                     | Collapse / expand every bullet inside the zoomed-in one (or the whole tree)         |
 | Alt+→ / Alt+←, also Ctrl+] / Ctrl+[ | Zoom in / out                                                                       |
 | Ctrl+Enter                          | Complete / uncomplete                                                               |
 | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y     | Undo / redo                                                                         |

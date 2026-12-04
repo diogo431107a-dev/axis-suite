@@ -29,6 +29,7 @@ const GROUPS: { title: string; rows: [Keys | string, string][] }[] = [
       [[["↑ / ↓"]], "Previous / next bullet"],
       [[[ALT, "→ / ←"]], `Zoom in / out (also ${CTRL}+] and ${CTRL}+[)`],
       [[[CTRL, "↑ / ↓"]], "Collapse / expand"],
+      [[[ALT, "Shift", "↑ / ↓"]], "Collapse / expand everything"],
       [[[CTRL, "F"]], "Search"],
     ],
   },
