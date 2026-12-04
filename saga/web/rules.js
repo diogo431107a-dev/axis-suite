@@ -36,7 +36,11 @@ export const spellLvOf = (u) => levelInfo(u.casts, TUNE.curve.spell);
 export const fleeLvOf = (u) => levelInfo(u.escapes, TUNE.curve.flee);
 export const pointsOf = (u) => TUNE.pointsPerLevel * lvOf(u).level;
 export const schoolOf = (u) => ATTR[u.attr].school;
-export const maxHpOf = (u) => TUNE.hp[0] + TUNE.hp[1] * lvOf(u).level;
+export const maxHpOf = (u) => {
+  const H = TUNE.hp,
+    L = lvOf(u).level;
+  return Math.round((H.base + H.perLevel * L) * (1 + (L * L) / H.scale));
+};
 export const maxMpOf = (u) => TUNE.mp[0] + TUNE.mp[1] * lvOf(u).level;
 export const spellCost = (u) => TUNE.spell.mpBase + spellLvOf(u).level;
 export const findHabit = (s, id) => s.habits.find((h) => h.id === id);
@@ -148,22 +152,24 @@ export function applyDamage(s, u, dmg) {
   if (s.session) s.session.kos.push(u.name);
   return { ko: true, loss };
 }
-// The whole party fell: everyone wakes at camp with 1 HP. No gold is lost, but the foe recovers fully
-// and all credit earned against it is gone.
+// The whole party fell. Each knockout already cost its XP. The foe keeps its wounds and the credit
+// earned against it, because the deeds that dealt them were real. The Angel stays, with the turns she
+// has left. The party stays down until the battle closes, and then wakes at camp (wakeAtCamp).
 export function gameOver(s) {
+  const e = s.enemy;
+  e.insight = null;
+  e.charmed = null;
+  Object.assign(s.angel, { deeds: 0, dealt: 0 });
+  addLog(s, `The party falls, and wakes at camp with 1 HP each. ${enemyName(e)} keeps its wounds.`);
+  if (s.session) s.session.gameOver = true;
+  else wakeAtCamp(s);
+}
+// After a fall: everyone in the party wakes at camp with 1 HP and no ailments.
+export function wakeAtCamp(s) {
   for (const u of partyUnits(s)) {
     u.hp = Math.max(1, u.hp);
     u.statuses = [];
   }
-  const e = s.enemy;
-  e.hp = e.maxHp;
-  e.eng = {};
-  e.firstHit = null;
-  e.insight = null;
-  e.charmed = null;
-  Object.assign(s.angel, { left: 0, arriving: false, deeds: 0, dealt: 0 });
-  addLog(s, `The party falls, and wakes at camp with 1 HP each. ${enemyName(e)} stands whole again.`);
-  if (s.session) s.session.gameOver = true;
 }
 
 /* ---------- engagement: the hidden measure that splits victory XP ---------- */
@@ -400,15 +406,22 @@ export function spendAction(s, u) {
   return burn;
 }
 export function attackPower(u) {
-  const D = TUNE.dmg;
-  return (
-    (D.base + D.perLevel * lvOf(u).level + D.perPoint * pointsOf(u)) * Math.pow(1 + D.mastery, masteryOf(u).level - 1)
-  );
+  const D = TUNE.dmg,
+    L = lvOf(u).level;
+  return (D.base + D.perLevel * L) * (1 + (L * L) / D.scale) * Math.pow(1 + D.mastery, masteryOf(u).level - 1);
 }
-// Damage landing on the foe: Alecta's attention, Anthem bonus, first/last-hit credit, then victory or a counter.
+// The share of each blow a foe turns aside.
+export function defenseOf(def) {
+  const F = TUNE.defense;
+  return Math.min(F.cap, (F.family[def.base] || 0) + (def.idx === 5 ? F.boss : 0));
+}
+// About how hard a companion hits the foe in front of it, after its defense.
+export const blowAgainst = (u, e) => attackPower(u) * (1 - defenseOf(enemyDef(e)));
+// Damage landing on the foe: its defense, Alecta's attention, Anthem bonus, first/last-hit credit, then victory or a counter.
 export function hitFoe(s, u, dmg, rng, { counters = true } = {}) {
   const e = s.enemy,
     hpBefore = e.hp;
+  dmg = Math.max(1, Math.round(dmg * (1 - defenseOf(enemyDef(e)))));
   if (angelHere(s, "alecta")) dmg = Math.round(dmg * TUNE.angel.alecta.exposed);
   if (s.anthem && s.anthem.turn === s.turn) {
     const extra = Math.round(dmg * s.anthem.bonus);
@@ -468,31 +481,50 @@ export function attack(s, id, rng = Math.random, now = Date.now()) {
   return angelEcho(s, u, { u, crit, miss, burn, masteryUp, ...hit }, rng);
 }
 // Casting = "I just finished this task". The task leaves the spellbook and the companion's spell level grows.
-export function castSpell(s, id, taskId, rng = Math.random) {
+// With taskId DEED it means "I just did this habit" instead: the deed is spent on the spell rather than
+// on an attack. It counts as the habit done, like an attack, and as a cast.
+export const DEED = "deed";
+export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
   const u = findHabit(s, id),
-    t = s.tasks.find((x) => x.id === taskId && !x.done);
-  if (!u || !t || !s.party.includes(id) || !canAct(s, u) || t.school !== schoolOf(u)) return null;
+    deed = taskId === DEED,
+    t = deed ? null : s.tasks.find((x) => x.id === taskId && !x.done);
+  if (!u || (!deed && !t) || !s.party.includes(id) || !canAct(s, u)) return null;
+  if (t && t.school !== schoolOf(u)) return null;
   const cost = spellCost(u);
   if (u.mp < cost) return null;
   const L = spellLvOf(u).level,
     f = sfrac(L),
-    sc = t.school;
+    sc = schoolOf(u),
+    m0 = masteryOf(u).level;
   u.mp -= cost;
   u.casts++;
   s.angel.deeds++;
   const levelUp = spellLvOf(u).level > L;
-  t.done = true;
-  t.doneTurn = s.turn;
-  t.by = u.name;
+  if (deed) {
+    u.checkins++;
+    recordDay(u, now);
+    if (s.session) s.session.acted.push(id);
+  } else {
+    t.done = true;
+    t.doneTurn = s.turn;
+    t.by = u.name;
+    if (s.session) s.session.casts.push(t.name);
+  }
+  const masteryUp = masteryOf(u).level > m0;
   const burn = spendAction(s, u);
-  addLog(s, `${u.name} casts ${SCHOOLS[sc].name}: “${t.name}” is done.`);
-  if (s.session) s.session.casts.push(t.name);
+  addLog(
+    s,
+    deed
+      ? `${u.name} turns the deed into ${SCHOOLS[sc].name}.`
+      : `${u.name} casts ${SCHOOLS[sc].name}: “${t.name}” is done.`,
+  );
   const res = {
     u,
     task: t,
     school: sc,
     level: L,
     levelUp,
+    masteryUp,
     cost,
     burn,
     effects: [],
@@ -976,7 +1008,17 @@ export function startSession(s) {
 export function finishSession(s) {
   const ss = s.session;
   s.session = null;
-  if (!ss || (!ss.acted.length && !ss.casts.length && !ss.kos.length && !ss.turns && !ss.vices.length && !ss.fled))
+  if (ss && ss.gameOver) wakeAtCamp(s);
+  if (
+    !ss ||
+    (!ss.acted.length &&
+      !ss.casts.length &&
+      !ss.kos.length &&
+      !ss.turns &&
+      !ss.vices.length &&
+      !ss.fled &&
+      !ss.gameOver)
+  )
     return null;
   const pay = ss.payout;
   const members = s.party

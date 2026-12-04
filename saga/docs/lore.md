@@ -76,7 +76,7 @@ Everything you do on the road has a price, and the road keeps accounts.
 
 **The fallen** can't get up alone. Phoenix feathers are shed, it is said, by things that have died and thought better of it. They aren't cheap, and the inn won't help. An innkeeper can do many things, but raising the dead has never been on the bill.
 
-**Defeat** is not the end. That is the strangest part, and the part both Lunaria and Alecta were counting on. When your whole party falls and the foe stands over you, you wake at camp, with almost nothing left, and everything you had won against that foe is gone. The foe is whole again. It is still there, and so are you.
+**Defeat** is not the end. That is the strangest part, and the part both Lunaria and Alecta were counting on. When your whole party falls and the foe stands over you, you wake at camp, with almost nothing left. But what you did to it stays done. The foe carries its wounds, and so do you. It is still there, and so are you.
 
 No one on this road has ever died of losing. People only stop. It looks the same from a distance, but it's a very different thing.
 

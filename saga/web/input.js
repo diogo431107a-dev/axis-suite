@@ -15,6 +15,7 @@ import {
   wait,
 } from "./battle.js";
 import { TUNE } from "./data.js";
+import { openInn } from "./inn.js";
 import { play, setVolume } from "./sound.js";
 import { account, changePassword, deleteAccount, enter, signOut, startOver } from "./net.js";
 import {
@@ -35,7 +36,6 @@ import {
   removeHabit,
   removeTask,
   removeVice,
-  restAtInn,
   setHabitNote,
   skipTier,
   swapMember,
@@ -115,10 +115,7 @@ export const ACTIONS = {
     if (buyItem(state, d.item)) play("buy");
     render();
   },
-  inn: () => {
-    if (restAtInn(state)) play("inn");
-    render();
-  },
+  inn: () => openInn(),
   askDelete: (d) => {
     state.ui.confirmDelete = { kind: d.kind, id: d.id };
     state.ui.confirmVice = null;

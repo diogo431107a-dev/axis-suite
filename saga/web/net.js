@@ -1,4 +1,4 @@
-import { GAME_VERSION, addLog, freshAngel, freshUi, seed, summaryOf, upgradeToDated } from "./rules.js";
+import { GAME_VERSION, addLog, finishSession, freshAngel, freshUi, seed, summaryOf, upgradeToDated } from "./rules.js";
 import { render, setState, state } from "./views.js";
 
 /* =====================================================================
@@ -78,8 +78,10 @@ function adopt(save) {
     MIGRATIONS[s.v](s);
     s.v++;
   }
-  // A battle saved mid-way picks up where it was.
-  s.ui = freshUi(s.session ? "battle" : "camp");
+  // A battle saved mid-way picks up where it was. One saved as the party fell goes straight to its report.
+  const fell = !!(s.session && s.session.gameOver);
+  if (fell) s.lastRewards = finishSession(s);
+  s.ui = freshUi(fell && s.lastRewards ? "rewards" : s.session ? "battle" : "camp");
   setState(s);
   revision = save.revision;
   savedJson = snapshot(s);

@@ -4,6 +4,14 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Minor:** When the whole party falls, the foe keeps its wounds and the Angel stays with the turns she has left. Each knockout still costs its XP, and no gold is lost.
+- **Fix:** When the last companion fell, the party could be seen standing again before "The party falls" appeared. It now stays down until then.
+- **Minor:** Phoenix Feathers cost 72 gold instead of 90.
+- **Minor:** A habit you've just done can be cast as its companion's spell instead of an attack: choose **Spell**, then the habit at the top of the list. It costs MP and counts the habit. The Spell button works even with no task of that school.
+- **Major:** New damage numbers. Companions hit harder and gain more HP the higher their level, foes turn aside a share of each blow by their kind (never more than 40%), and later foes have more HP and pay more XP. The first regions feel about the same, the middle ones are the hardest, and a party kept long enough grows past the dragons. The foe you're facing keeps the HP it has; the new numbers start with the next one.
+- **Minor:** The inn has a room and an innkeeper. **Inn** at camp opens it: the innkeeper names the night's price for the region, and the party rests or leaves. It takes the place of the inn's panel on the camp page.
+- **Minor:** A new page, [Counting a deed](docs/honor.md), with advice on deciding what one blow is for each habit. The help links to it.
+
 ## 1.1.1 — 2026-11-26
 
 - **Fix:** Runs on Node.js 24 instead of 22. The installer upgrades Node.js on the server by itself the first time it runs.
