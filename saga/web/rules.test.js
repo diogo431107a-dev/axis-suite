@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENEMIES, TIERS, TUNE } from "./data.js";
+import { ENEMIES, SCHOOLS, TIERS, TUNE } from "./data.js";
 import {
   addHabit,
   addTask,
@@ -33,6 +33,8 @@ import {
   removeVice,
   seed,
   spawnEnemy,
+  spellActive,
+  spellInfo,
   startSession,
   setHabitNote,
   sheetAttr,
@@ -477,6 +479,76 @@ describe("a deed as a spell", () => {
     expect(t.done).toBe(true);
     expect(u.checkins).toBe(0);
     expect(u.casts).toBe(1);
+  });
+});
+
+describe("a spell explains itself", () => {
+  const quiet = () => 0.5;
+  const ready = (attr) => {
+    const s = seed();
+    const u = addHabit(s, { name: "Habit", attr });
+    joinParty(s, u.id);
+    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === "frost-giant"));
+    s.enemy.hp = s.enemy.maxHp = 1e6;
+    return { s, u };
+  };
+
+  it("says what its own school does, and when", () => {
+    const { s, u } = ready("body");
+    const i = spellInfo(s, u);
+    expect(i.school).toBe("force");
+    expect(i.when).toBe("now");
+    expect(i.does).toBe(SCHOOLS.force.does);
+    expect(spellInfo(s, ready("order").u).when).toBe("turn");
+    expect(spellInfo(s, ready("mind").u).when).toBe("foe");
+  });
+
+  it("gives Force's damage as a cast would deal it", () => {
+    const { s, u } = ready("body");
+    const said = Number(spellInfo(s, u).now.match(/About (\d+) damage/)[1]);
+    const dealt = castSpell(s, u.id, DEED, quiet).dmg;
+    expect(Math.abs(said - dealt)).toBeLessThanOrEqual(1);
+  });
+
+  it("grows at the next level", () => {
+    const num = (t) => Number(t.match(/(\d+)/)[1]);
+    for (const attr of ["body", "vitality", "mind", "craft", "order", "resolve"]) {
+      const { s, u } = ready(attr);
+      expect(num(spellInfo(s, u, 5).now)).toBeGreaterThan(num(spellInfo(s, u, 1).now));
+    }
+  });
+
+  it("keeps Charm's odds in words", () => {
+    const { s, u } = ready("charisma");
+    expect(spellInfo(s, u).now).not.toMatch(/\d/);
+  });
+
+  it("knows Ward and Anthem last only the turn they were cast", () => {
+    for (const [attr, sc] of [
+      ["order", "ward"],
+      ["craft", "anthem"],
+    ]) {
+      const { s, u } = ready(attr);
+      expect(spellActive(s, sc)).toBe(false);
+      castSpell(s, u.id, DEED, quiet);
+      expect(spellActive(s, sc)).toBe(true);
+      expect(spellInfo(s, u).active).toBe(true);
+      endTurn(s, quiet);
+      expect(spellActive(s, sc)).toBe(false);
+    }
+  });
+
+  it("knows Insight and Charm wait on the foe until its turn uses them up", () => {
+    for (const [attr, sc] of [
+      ["mind", "insight"],
+      ["charisma", "charm"],
+    ]) {
+      const { s, u } = ready(attr);
+      castSpell(s, u.id, DEED, () => 0); // a sure charm
+      expect(spellActive(s, sc)).toBe(true);
+      endTurn(s, quiet);
+      expect(spellActive(s, sc)).toBe(false);
+    }
   });
 });
 

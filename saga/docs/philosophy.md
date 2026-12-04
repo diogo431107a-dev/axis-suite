@@ -88,6 +88,7 @@ What this means in practice:
 - **The game's words belong to the story.** Labels speak in the voice of the [lore](lore.md). They don't explain anything that someone who has read the manual would already know.
 - **The numbers of a fight stay on screen.** Damage, HP, MP, gold and levels are what make a battle readable, and a game needs them.
 - **The reasoning behind them does not.** How XP is shared out, what the odds of escape are and how fast a vice's appetite grows are left to be discovered.
+- **Spells are the exception: they say what they do.** A spell is a choice made in the middle of a fight, and a choice the player can't read is a guess, not a mystery. The spell list says what the school does, when, and its effect in fight numbers (damage, percentages), and the battle shows which effects are up. The formulas stay hidden, and Charm's odds are given in words.
 - **Warnings stay.** Before anything irreversible, such as deleting a companion or a vice, or logging a vice, the game says what is about to happen. Mystery belongs to the game, and it never costs a player their progress by surprise.
 
 The [manual](manual.md) sits outside the game for anyone who wants answers, with the workings in a separate part marked as spoilers. A small [in-game help](help.md) gives just enough to get going.

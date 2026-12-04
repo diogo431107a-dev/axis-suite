@@ -4,6 +4,8 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Minor:** Spells say what they do. Choosing **Spell** shows what the companion's school does, whether it acts at once or lasts, and its effect at its level and the next (damage, percentages). The Spellbook says what each school does. In battle, outlined chips show what's up: WARD, ANTHEM and GUARD under the party's MP, WEAKENED and CHARMED under the foe's HP.
+
 ## 2.0.0 — 2026-12-04
 
 - **Minor:** When the whole party falls, the foe keeps its wounds and the Angel stays with the turns she has left. Each knockout still costs its XP, and no gold is lost.

@@ -137,6 +137,8 @@ If you have a task and no companion of its school, you'll need to recruit one or
 
 A companion with no task of its school can still cast. When you've just done its habit, choose **Spell** and then the habit itself, at the top of the list. The deed becomes the spell instead of a blow: it costs MP, counts the habit like an attack, and trains both mastery and the spell.
 
+The top of a companion's spell list says what its school does, whether it acts at once or lasts until the turn ends or until the foe's next turn, and what it does at the companion's level and the next, in fight numbers. The Spellbook says what each school does in words. In battle, outlined chips under a companion's MP show what is helping it (**WARD**, **ANTHEM**, **GUARD**), and chips under the foe's HP show what is waiting for it (**WEAKENED**, **CHARMED**). With a mouse, hover over a chip to read its effect.
+
 ### Vices
 
 A vice is a bad habit you name on the Roster. Each time it gets the better of you, **pay the tithe**, honestly, in or out of battle. Paying never uses a turn. It takes points from one attribute on the hero's sheet and costs gold. If you can't pay, an ailment strikes the party instead. The game always says what a tithe will cost before you confirm.

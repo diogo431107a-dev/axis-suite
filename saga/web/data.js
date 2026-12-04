@@ -171,15 +171,65 @@ export const ATTR = Object.fromEntries(ATTRS.map((a) => [a.id, a]));
 
 // Spell schools, one per class. f is the strength fraction for the caster's spell level (grows toward 1).
 export const sfrac = (L) => 1 - Math.pow(TUNE.spell.decay, L);
+// `does` says what each school's spell does; `when` says how long it lasts: now (at once), turn (until
+// this turn ends) or foe (until the foe's next turn).
 export const SCHOOLS = {
-  force: { name: "Force", attr: "body", lore: "What strength says when words run out." },
-  mend: { name: "Mend", attr: "vitality", lore: "What rest gives back." },
-  insight: { name: "Insight", attr: "mind", lore: "Knowing what is coming takes the force out of it." },
-  anthem: { name: "Anthem", attr: "craft", lore: "A song for the ones beside you." },
-  purge: { name: "Purge", attr: "spirit", lore: "What the debt left behind, drawn out." },
-  ward: { name: "Ward", attr: "order", lore: "A house in order holds against the bad week." },
-  finish: { name: "Finish", attr: "resolve", lore: "The last push is worth more than the first." },
-  charm: { name: "Charm", attr: "charisma", lore: "Some fights are won by not having them." },
+  force: {
+    name: "Force",
+    attr: "body",
+    when: "now",
+    does: "Strikes the foe at once, harder with each level.",
+    lore: "What strength says when words run out.",
+  },
+  mend: {
+    name: "Mend",
+    attr: "vitality",
+    when: "now",
+    does: "Heals everyone still standing, at once.",
+    lore: "What rest gives back.",
+  },
+  insight: {
+    name: "Insight",
+    attr: "mind",
+    when: "foe",
+    does: "The foe's next turn does less damage.",
+    lore: "Knowing what is coming takes the force out of it.",
+  },
+  anthem: {
+    name: "Anthem",
+    attr: "craft",
+    when: "turn",
+    does: "Every blow the party lands this turn hits harder.",
+    lore: "A song for the ones beside you.",
+  },
+  purge: {
+    name: "Purge",
+    attr: "spirit",
+    when: "now",
+    does: "Cures ailments and heals a little, at once.",
+    lore: "What the debt left behind, drawn out.",
+  },
+  ward: {
+    name: "Ward",
+    attr: "order",
+    when: "turn",
+    does: "The party takes less damage until this turn ends, the foe's answer included.",
+    lore: "A house in order holds against the bad week.",
+  },
+  finish: {
+    name: "Finish",
+    attr: "resolve",
+    when: "now",
+    does: "Strikes the foe at once, harder the more wounded it is.",
+    lore: "The last push is worth more than the first.",
+  },
+  charm: {
+    name: "Charm",
+    attr: "charisma",
+    when: "now",
+    does: "A chance the foe loses its next turn. You know at once if it worked.",
+    lore: "Some fights are won by not having them.",
+  },
 };
 
 // The innkeeper's word on the price, one line for each region. {price} is the night's cost in gold.
