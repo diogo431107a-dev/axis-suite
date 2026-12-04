@@ -4,6 +4,8 @@ What changed in Yggdrasil, newest first. Each version is tagged in git as `yggdr
 
 ## Unreleased
 
+## 1.3.0 — 2026-12-04
+
 - **Minor:** Alt+Shift+↑ collapses every bullet on the page you are looking at (Home, or the bullet you zoomed into), so only the top level shows; Alt+Shift+↓ expands them all again. Handy after importing a long outline. If you were typing in a bullet that gets folded away, the caret moves to the top-level bullet it is in. Ctrl+Z undoes it, and it is in the Ctrl+/ list. The bullet's ⋯ menu (or right-click on its dot) also has **Collapse all** and **Expand all**, for that bullet and everything under it — on a phone too.
 
 ## 1.2.1 — 2026-11-26

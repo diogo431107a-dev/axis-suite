@@ -4,6 +4,29 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.254 — 2026-12-04
+
+Yggdrasil 1.3.0: collapse all / expand all. Alt+Shift+↑ / ↓ fold or unfold everything on the page, and the bullet's ⋯ menu has Collapse all and Expand all for that bullet with everything under it. Nothing by hand.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.33  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 1.1.1   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.66  |
+
 ## 0.0.251 — 2026-12-01
 
 Fafnir 2.1.0: yearly budgets. A spending category can have a limit for the whole calendar year instead of each month, for spending that comes in lumps; Spending shows the year so far against it. Budgets already set stay monthly. Nothing by hand.
