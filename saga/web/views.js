@@ -30,7 +30,9 @@ import {
   schoolOf,
   sheetAttr,
   spawnEnemy,
+  spellActive,
   spellCost,
+  spellInfo,
   spellLvOf,
   titleOf,
   titleVoice,
@@ -103,10 +105,56 @@ export const schoolLabel = (sc) => {
   const a = ATTR[SCHOOLS[sc].attr];
   return `${a.icon} ${SCHOOLS[sc].name}`;
 };
-export const statusChips = (u) =>
-  u.statuses.length
-    ? `<span class="sts">${u.statuses.map((x) => `<span class="st" style="--sc:${STATUSES[x.id].color}" title="${STATUSES[x.id].text}">${STATUSES[x.id].name.toUpperCase()}${x.left != null ? " " + x.left : ""}</span>`).join("")}</span>`
+// Ailments as filled chips; `extra` adds what is helping (see effectChips) after them.
+export const statusChips = (u, extra = "") =>
+  u.statuses.length || extra
+    ? `<span class="sts">${u.statuses.map((x) => `<span class="st" style="--sc:${STATUSES[x.id].color}" title="${STATUSES[x.id].text}">${STATUSES[x.id].name.toUpperCase()}${x.left != null ? " " + x.left : ""}</span>`).join("")}${extra}</span>`
     : "";
+const share = (x) => Math.round(x * 100 + 1e-9) + "%"; // the nudge keeps 1 - (1 - 0.105) at 11%
+const boon = (color, name, title) => `<span class="st boon" style="--sc:${color}" title="${esc(title)}">${name}</span>`;
+// What is helping a member right now, as outlined chips: Ward and Anthem this turn, and Guard.
+export function effectChips(s, u) {
+  if (isKO(u)) return "";
+  return [
+    spellActive(s, "ward") &&
+      boon(ATTR.order.color, "WARD", `Ward: the party takes ${share(1 - s.ward.share)} less damage this turn`),
+    spellActive(s, "anthem") &&
+      boon(ATTR.craft.color, "ANTHEM", `Anthem: every blow this turn lands ${share(s.anthem.bonus)} harder`),
+    u.guardTurn === s.turn &&
+      boon("#c8c0d8", "GUARD", `Guarding: takes ${share(1 - TUNE.guardShare)} less damage until the turn ends`),
+  ]
+    .filter(Boolean)
+    .join("");
+}
+// What is waiting on the foe: Insight and Charm, until its next turn uses them up.
+export function foeChips(s) {
+  const e = s.enemy;
+  return [
+    e.insight &&
+      boon(ATTR.mind.color, "WEAKENED", `Weakened: its next turn does ${share(1 - e.insight.mult)} less damage`),
+    e.charmed && boon(ATTR.charisma.color, "CHARMED", "Charmed: it loses its next turn"),
+  ]
+    .filter(Boolean)
+    .join("");
+}
+const WHEN = { now: "At once", turn: "Until the turn ends", foe: "Until the foe's next turn" };
+const ALREADY = {
+  ward: "Ward is already up this turn. Casting it again replaces it; the two don't add up.",
+  anthem: "Anthem is already up this turn. Casting it again replaces it; the two don't add up.",
+  insight: "The foe is already weakened for its next turn. Casting again replaces it; the two don't add up.",
+  charm: "The foe is already charmed. Casting again can't add to it.",
+};
+// The top of a companion's spell list: what its school does, at its level and the next, and whether it is up.
+export function spellInfoHtml(s, u) {
+  const i = spellInfo(s, u),
+    next = spellInfo(s, u, i.level + 1);
+  return `<div class="spell-info" style="--c:${ATTR[u.attr].color}">
+    <p><span class="si-when">${WHEN[i.when]}</span> ${esc(i.does)}</p>
+    <p class="si-now"><b>LV ${i.level}:</b> ${esc(i.now)}${i.blow != null ? ` <span class="si-blow">(An attack: about ${i.blow}.)</span>` : ""}</p>
+    <p class="si-next">LV ${next.level}: ${esc(next.now)}</p>
+    ${i.active ? `<p class="si-active">${esc(ALREADY[i.school])}</p>` : ""}
+  </div>`;
+}
 export const bagCount = (s) => Object.values(s.bag).reduce((a, b) => a + b, 0);
 
 export function header() {
@@ -180,7 +228,7 @@ export function turnCard(s) {
   if (!t || t.dismissed) return "";
   const rows = t.events.map(
     (e) =>
-      `<li><b>${esc(e.name)}</b> took ${e.dmg} from ${esc(e.move)}${e.hits > 1 ? ` ×${e.hits}` : ""}${e.guarded ? " (guarded)" : ""}${e.ko ? ` and was <b class="ko-t">knocked out</b>${e.loss ? `, losing ${e.loss} XP` : ""}` : ""}.</li>`,
+      `<li><b>${esc(e.name)}</b> took ${e.dmg} from ${esc(e.move)}${e.hits > 1 ? ` ×${e.hits}` : ""}${e.guarded ? " (guarded)" : ""}${e.ko ? ` and was <b class="ko-t">knocked out</b>` : ""}.</li>`,
   );
   t.ticks.forEach((k) =>
     rows.push(
@@ -189,8 +237,12 @@ export function turnCard(s) {
   );
   if (t.charmed) rows.unshift("<li>The foe was charmed and lost its turn.</li>");
   if (!rows.length) rows.push("<li>No one in the party could be reached.</li>");
-  if (t.gameOver)
-    rows.push("<li><b>The party fell.</b> It woke at camp with 1 HP each, and the foe keeps its wounds.</li>");
+  if (t.gameOver) {
+    const paid = (t.lost || []).filter((l) => l.xp);
+    rows.push(
+      `<li><b>The party fell.</b> It woke at camp with 1 HP each, and the foe keeps its wounds.${paid.length ? ` The fall cost XP: ${paid.map((l) => `${esc(l.name)} −${l.xp}`).join(", ")}.` : ""}</li>`,
+    );
+  }
   return `<section class="win report" aria-label="Last turn">
     <h2 class="sect">Last turn <span>Turn ${t.turn}</span></h2>
     <p>${esc(t.foe)} answered the party's turn.</p>
@@ -574,6 +626,7 @@ export function spellbookView() {
       const who = casters(a.school);
       return `<section class="school-block" style="--c:${a.color}">
         <div class="school-head"><h2>${a.icon} ${SCHOOLS[a.school].name}</h2><span class="tier-tag">${a.cls}s · ${who.length ? who.map((h) => `${esc(h.name)} LV ${spellLvOf(h).level}`).join(", ") : "no companion of this class yet"}</span></div>
+        <p class="school-does"><span class="si-when">${WHEN[SCHOOLS[a.school].when]}</span> ${esc(SCHOOLS[a.school].does)}</p>
         <p class="task-meta">${esc(SCHOOLS[a.school].lore)}</p>
         <div class="tasks">${
           tasks
@@ -673,6 +726,7 @@ export function battleView() {
       </div>
       <div class="plate-hp" id="pl-hp">${e.hp} / ${e.maxHp} HP</div>
       <div class="bar hp"><i id="pl-fill" style="width:${pct(e.hp, e.maxHp)}"></i></div>
+      <div class="sts pl-fx" id="pl-fx">${foeChips(state)}</div>
     </section>
     <div class="stage">
       <canvas id="stage" width="${SW}" height="${SH}" aria-label="Battle scene"></canvas>
@@ -715,7 +769,7 @@ export function rewardsView() {
         <h1 class="r-title ${r.gameOver ? "over" : ""}">${title}</h1>
         <p class="r-sub">${esc(status)}</p>
       </div>
-      ${r.gameOver ? `<div class="r-banner bad"><b>The party fell</b>You woke at camp with 1 HP each.</div>` : ""}
+      ${r.gameOver ? `<div class="r-banner bad"><b>The party fell</b>You woke at camp with 1 HP each${r.members.some((c) => c.lost) ? ", and each companion lost some XP" : ""}.</div>` : ""}
       ${r.dropped ? `<div class="r-banner bad"><b>Coins scattered</b>A failed escape dropped ${r.dropped} gold.</div>` : ""}
       ${r.title1 !== r.title0 ? `<div class="r-banner"><b>New title</b>${esc(state.hero.name)} is now known as “${esc(r.title1)}”.</div>` : ""}
       ${r.hero1 !== r.hero0 ? `<div class="r-banner ${r.hero1 < r.hero0 ? "bad" : ""}"><b>Hero level ${r.hero1 > r.hero0 ? "up" : "down"}</b>The hero is now level ${r.hero1}.</div>` : ""}
@@ -749,7 +803,7 @@ export function rewardsView() {
             return `<li style="--c:${a.color}">
           <canvas class="px ${c.ko ? "is-ko" : ""}" data-sprite="comp:${c.id}" data-s="2"></canvas>
           <div><div>${esc(c.name)}</div><div class="meta">${a.cls} · LV ${c.lv1}${c.ko ? " · knocked out" : ""} ${ups.join("")}</div></div>
-          <span class="num">${c.xp ? "+" + c.xp + " XP" : "—"}</span>
+          <span class="num">${c.xp ? "+" + c.xp + " XP" : c.lost ? "−" + c.lost + " XP" : "—"}</span>
         </li>`;
           })
           .join("")}</ul>
@@ -1064,6 +1118,7 @@ export function pickerHtml() {
         <span><span class="pk-name">${esc(u.name)}, just done</span><span class="pk-meta">${u.mp < cost ? "Not enough MP." : `The deed becomes ${SCHOOLS[sc].name} instead of a blow · ${cost} MP`}</span></span>
         <span class="cmd-key">CAST</span></button>`;
     body =
+      spellInfoHtml(s, u) +
       deed +
       tasks
         .map(

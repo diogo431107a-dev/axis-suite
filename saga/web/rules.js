@@ -43,6 +43,20 @@ export const maxHpOf = (u) => {
 };
 export const maxMpOf = (u) => TUNE.mp[0] + TUNE.mp[1] * lvOf(u).level;
 export const spellCost = (u) => TUNE.spell.mpBase + spellLvOf(u).level;
+// What each school's spell does, from f = sfrac(spell level). castSpell and spellInfo both read these.
+export const SPELL_FX = {
+  force: (f) => 0.3 + 1.6 * f, // share of an attack
+  finish: (f) => 0.2 + 1.2 * f, // share of an attack, before the foe's wounds raise it
+  finishWounds: 2, // a foe at 0 HP would take 1 + 2 = 3 times as much
+  mend: (f) => 0.4 * f, // share of max HP healed for each member standing
+  purge: (f) => 0.2 * f, // the same, besides the cure
+  insight: (f) => 0.7 * f, // share of damage the foe's next turn loses
+  anthem: (f) => 0.8 * f, // share added to every blow this turn
+  ward: (f) => Math.min(0.75, 0.9 * f), // share of damage turned aside this turn
+  charm: (f) => 0.7 * f, // chance the foe loses its next turn
+};
+// The ailments Purge cures at a spell level; null means all of them.
+export const purgeCures = (L) => (L >= 3 ? null : L === 2 ? ["poison", "burn", "shock", "blind"] : ["poison", "burn"]);
 export const findHabit = (s, id) => s.habits.find((h) => h.id === id);
 export const findVice = (s, id) => s.vices.find((v) => v.id === id);
 export const partyUnits = (s) => s.party.map((id) => findHabit(s, id)).filter(Boolean);
@@ -132,7 +146,8 @@ export function gainXp(u, amount) {
   }
   return ups;
 }
-// Knockout costs a slice of the current level's XP, growing with repeats, never below the level's start.
+// A fall costs each companion a slice of the current level's XP, growing with repeats, never below the
+// level's start. A knockout alone costs nothing: only the whole party falling does.
 export function koPenalty(u) {
   u.koCount = (u.koCount || 0) + 1;
   const k = TUNE.ko,
@@ -143,26 +158,30 @@ export function koPenalty(u) {
   return loss;
 }
 export function applyDamage(s, u, dmg) {
-  if (isKO(u)) return { ko: false, loss: 0 };
+  if (isKO(u)) return { ko: false };
   u.hp = Math.max(0, u.hp - dmg);
-  if (u.hp > 0) return { ko: false, loss: 0 };
-  const loss = koPenalty(u);
+  if (u.hp > 0) return { ko: false };
   u.statuses = [];
-  addLog(s, `${u.name} is knocked out${loss ? ` and loses ${loss} XP` : ""}.`);
+  addLog(s, `${u.name} is knocked out.`);
   if (s.session) s.session.kos.push(u.name);
-  return { ko: true, loss };
+  return { ko: true };
 }
-// The whole party fell. Each knockout already cost its XP. The foe keeps its wounds and the credit
-// earned against it, because the deeds that dealt them were real. The Angel stays, with the turns she
-// has left. The party stays down until the battle closes, and then wakes at camp (wakeAtCamp).
+// The whole party fell. Each companion in it loses some XP now (koPenalty); returns who lost what.
+// The foe keeps its wounds and the credit earned against it, because the deeds that dealt them were
+// real. The Angel stays, with the turns she has left. The party stays down until the battle closes,
+// and then wakes at camp (wakeAtCamp).
 export function gameOver(s) {
   const e = s.enemy;
   e.insight = null;
   e.charmed = null;
   Object.assign(s.angel, { deeds: 0, dealt: 0 });
+  const lost = partyUnits(s).map((u) => ({ id: u.id, name: u.name, xp: koPenalty(u) }));
+  const paid = lost.filter((l) => l.xp);
   addLog(s, `The party falls, and wakes at camp with 1 HP each. ${enemyName(e)} keeps its wounds.`);
-  if (s.session) s.session.gameOver = true;
+  if (paid.length) addLog(s, `The fall costs XP: ${paid.map((l) => `${l.name} −${l.xp}`).join(", ")}.`);
+  if (s.session) Object.assign(s.session, { gameOver: true, lost });
   else wakeAtCamp(s);
+  return lost;
 }
 // After a fall: everyone in the party wakes at camp with 1 HP and no ailments.
 export function wakeAtCamp(s) {
@@ -207,6 +226,7 @@ export function tickStatuses(s) {
   for (const u of standing(s)) {
     if (hasStatus(u, "poison")) {
       const dmg = Math.max(1, Math.ceil(maxHpOf(u) * TUNE.status.poison));
+      addLog(s, `${u.name} takes ${dmg} from poison.`);
       const r = applyDamage(s, u, dmg);
       ticks.push({ id: u.id, name: u.name, dmg, ko: r.ko });
     }
@@ -264,6 +284,16 @@ export function angelTurn(s) {
       u.mp += mp;
       if (hp || mp) regen.push({ id: u.id, hp, mp });
     }
+  if (regen.length)
+    addLog(
+      s,
+      `${ANGELS[a.who].name} tends the party: ${regen
+        .map(
+          (r) =>
+            `${findHabit(s, r.id).name} ${[r.hp && `+${r.hp} HP`, r.mp && `+${r.mp} MP`].filter(Boolean).join(" and ")}`,
+        )
+        .join(", ")}.`,
+    );
   a.left--;
   if (a.left === 0) addLog(s, ANGELS[a.who].leaves);
   return regen;
@@ -275,8 +305,10 @@ export function angelEcho(s, u, res, rng) {
   let dmg = attackPower(u) * TUNE.angel.lunaria.echo * (0.9 + rng() * 0.2);
   if (hasStatus(u, "shock")) dmg /= 2;
   const target = enemyName(s.enemy);
-  const hit = hitFoe(s, u, Math.round(dmg), rng, { counters: false });
-  addLog(s, `${u.name} strikes ${target} again for ${hit.dmg}.`);
+  const hit = hitFoe(s, u, Math.round(dmg), rng, {
+    counters: false,
+    say: (d) => `${u.name} strikes ${target} again for ${d}.`,
+  });
   res.echo = { dmg: hit.dmg, hpAfter: hit.hpAfter };
   res.kill = hit.kill;
   res.gameOver = hit.gameOver;
@@ -324,7 +356,7 @@ export function strike(s, u, move, rng, insight) {
   if (angelHere(s, "alecta")) shave(1 - TUNE.angel.alecta.unnerved);
   const r = applyDamage(s, u, dmg);
   if (s.session) s.session.dmgTaken += dmg;
-  return { id: u.id, name: u.name, move: move.name, hits, dmg, ko: r.ko, loss: r.loss, guarded };
+  return { id: u.id, name: u.name, move: move.name, hits, dmg, ko: r.ko, guarded };
 }
 // The foe hits back right after taking a hit (only if it survived).
 export function enemyCounter(s, actor, rng) {
@@ -371,27 +403,33 @@ export function closeTurn(s) {
   const ticks = tickStatuses(s);
   const over = isWiped(s);
   const regen = over ? [] : angelTurn(s);
-  if (over) gameOver(s);
+  const lost = over ? gameOver(s) : [];
   s.turn++;
   if (s.session) s.session.turns++;
-  return { ticks, over, regen };
+  return { ticks, over, regen, lost };
 }
 // The foe takes its turn, then the turn closes.
 export function endTurn(s, rng = Math.random) {
   const foe = enemyName(s.enemy),
     turn = s.turn;
+  const top = s.log[0];
   const { events, charmed } = foeTurn(s, rng);
-  const total = events.reduce((a, e) => a + e.dmg, 0);
-  if (events.length)
+  if (events.length) {
+    const took = new Map();
+    for (const e of events) took.set(e.name, (took.get(e.name) || 0) + e.dmg);
     addLog(
       s,
-      `${foe} attacks: ${events
+      `${foe} attacks with ${events
         .map((e) => e.move)
         .filter((m, i, a) => a.indexOf(m) === i)
-        .join(", ")} for ${total} damage.`,
+        .join(", ")}: ${[...took].map(([name, dmg]) => `${name} takes ${dmg}`).join(", ")}.`,
     );
-  const { ticks, over, regen } = closeTurn(s);
-  s.lastTurn = { turn, foe, events, ticks, regen, charmed, gameOver: over, dismissed: false };
+    // The attack goes in the log before the knockouts it caused, which were written as they happened.
+    const at = top ? s.log.indexOf(top) : s.log.length;
+    if (at > 1) s.log.splice(at - 1, 0, s.log.shift());
+  }
+  const { ticks, over, regen, lost } = closeTurn(s);
+  s.lastTurn = { turn, foe, events, ticks, regen, charmed, gameOver: over, lost, dismissed: false };
   return s.lastTurn;
 }
 
@@ -401,8 +439,8 @@ export function spendAction(s, u) {
   u.lastActedTurn = s.turn;
   if (!hasStatus(u, "burn")) return 0;
   const burn = Math.max(1, Math.ceil(maxHpOf(u) * TUNE.status.burn));
-  applyDamage(s, u, burn);
   addLog(s, `${u.name} burns for ${burn}.`);
+  applyDamage(s, u, burn);
   return burn;
 }
 export function attackPower(u) {
@@ -418,7 +456,8 @@ export function defenseOf(def) {
 // About how hard a companion hits the foe in front of it, after its defense.
 export const blowAgainst = (u, e) => attackPower(u) * (1 - defenseOf(enemyDef(e)));
 // Damage landing on the foe: its defense, Alecta's attention, Anthem bonus, first/last-hit credit, then victory or a counter.
-export function hitFoe(s, u, dmg, rng, { counters = true } = {}) {
+// `say` turns the damage dealt into the log line, written as it lands, before any victory or counter.
+export function hitFoe(s, u, dmg, rng, { counters = true, say } = {}) {
   const e = s.enemy,
     hpBefore = e.hp;
   dmg = Math.max(1, Math.round(dmg * (1 - defenseOf(enemyDef(e)))));
@@ -430,6 +469,7 @@ export function hitFoe(s, u, dmg, rng, { counters = true } = {}) {
   }
   e.hp = Math.max(0, e.hp - dmg);
   const dealt = hpBefore - e.hp;
+  if (say) addLog(s, say(dealt));
   credit(s, u.id, dealt);
   s.angel.dealt += dealt / e.maxHp;
   if (dealt > 0 && !e.firstHit) {
@@ -475,8 +515,9 @@ export function attack(s, id, rng = Math.random, now = Date.now()) {
     hit.gameOver = isWiped(s);
     if (hit.gameOver) gameOver(s);
   } else {
-    hit = hitFoe(s, u, Math.round(dmg), rng);
-    addLog(s, `${u.name} hits ${target} for ${hit.dmg}${crit ? " (critical!)" : ""}.`);
+    hit = hitFoe(s, u, Math.round(dmg), rng, {
+      say: (d) => `${u.name} hits ${target} for ${d}${crit ? " (critical!)" : ""}.`,
+    });
   }
   return angelEcho(s, u, { u, crit, miss, burn, masteryUp, ...hit }, rng);
 }
@@ -484,6 +525,55 @@ export function attack(s, id, rng = Math.random, now = Date.now()) {
 // With taskId DEED it means "I just did this habit" instead: the deed is spent on the spell rather than
 // on an attack. It counts as the habit done, like an attack, and as a cast.
 export const DEED = "deed";
+// A Force or Finish spell's share of an attack, against the foe as it stands (or as wounded as `lost` says).
+function spellMult(s, sc, f, lost = 1 - s.enemy.hp / s.enemy.maxHp) {
+  return sc === "force" ? SPELL_FX.force(f) : SPELL_FX.finish(f) * (1 + SPELL_FX.finishWounds * lost);
+}
+// Whether a school's lasting effect is already up: Ward or Anthem for this turn, Insight or Charm on the foe.
+export function spellActive(s, sc) {
+  if (sc === "ward") return !!s.ward && s.ward.turn === s.turn;
+  if (sc === "anthem") return !!s.anthem && s.anthem.turn === s.turn;
+  if (sc === "insight") return !!s.enemy.insight;
+  if (sc === "charm") return !!s.enemy.charmed;
+  return false;
+}
+// About what a share of an attack lands on the foe, the way hitFoe would land it, without the luck.
+export function spellDamage(s, u, mult) {
+  let dmg = attackPower(u) * mult;
+  if (hasStatus(u, "shock")) dmg /= 2;
+  dmg = Math.max(1, Math.round(dmg * (1 - defenseOf(enemyDef(s.enemy)))));
+  if (angelHere(s, "alecta")) dmg = Math.round(dmg * TUNE.angel.alecta.exposed);
+  if (spellActive(s, "anthem")) dmg += Math.round(dmg * s.anthem.bonus);
+  return dmg;
+}
+const share = (x) => Math.round(x * 100 + 1e-9) + "%"; // the nudge keeps 1 - (1 - 0.105) at 11%
+// Charm's odds stay hidden; the player gets a word for them.
+const chanceWord = (p) =>
+  p < 0.15 ? "A slim chance" : p < 0.3 ? "Some chance" : p < 0.45 ? "A fair chance" : "A good chance";
+const listWords = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+// What a companion's spell does at level L (its own level unless told), in words and fight numbers.
+// `blow` is about what an attack does instead, for the spells that strike.
+export function spellInfo(s, u, L = spellLvOf(u).level) {
+  const sc = schoolOf(u),
+    f = sfrac(L),
+    fx = SPELL_FX[sc];
+  let now,
+    blow = null;
+  if (sc === "force" || sc === "finish") {
+    blow = spellDamage(s, u, 1);
+    now = `About ${spellDamage(s, u, spellMult(s, sc, f))} damage${sc === "finish" ? " now" : ""}.`;
+    if (sc === "finish") now += ` Up to about ${spellDamage(s, u, spellMult(s, sc, f, 1))} on a foe near its end.`;
+  } else if (sc === "mend") now = `Heals ${share(fx(f))} of max HP for each member standing.`;
+  else if (sc === "purge") {
+    const cures = purgeCures(L);
+    now = `Cures ${cures ? listWords(cures.map((id) => STATUSES[id].name)) : "every ailment"}, and heals ${share(fx(f))} of max HP.`;
+  } else if (sc === "insight") now = `The foe's next turn does ${share(fx(f))} less damage.`;
+  else if (sc === "anthem") now = `Every blow this turn lands ${share(fx(f))} harder.`;
+  else if (sc === "ward") now = `The party takes ${share(fx(f))} less damage this turn.`;
+  else now = `${chanceWord(fx(f))} the foe loses its next turn.`;
+  const { does, when } = SCHOOLS[sc];
+  return { school: sc, level: L, does, when, now, blow, active: spellActive(s, sc) };
+}
 export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
   const u = findHabit(s, id),
     deed = taskId === DEED,
@@ -535,22 +625,20 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
   };
   const allies = standing(s);
   if (sc === "force" || sc === "finish") {
-    let mult = sc === "force" ? 0.3 + 1.6 * f : (0.2 + 1.2 * f) * (1 + 2 * (1 - s.enemy.hp / s.enemy.maxHp));
+    const mult = spellMult(s, sc, f);
     let dmg = attackPower(u) * mult * (0.9 + rng() * 0.2);
     if (hasStatus(u, "shock")) dmg /= 2;
-    Object.assign(res, hitFoe(s, u, Math.round(dmg), rng));
+    const target = enemyName(s.enemy);
+    Object.assign(
+      res,
+      hitFoe(s, u, Math.round(dmg), rng, { say: (d) => `${SCHOOLS[sc].name} hits ${target} for ${d}.` }),
+    );
     return angelEcho(s, u, res, rng);
   }
   if (sc === "mend" || sc === "purge") {
-    const cures =
-      sc === "purge"
-        ? L >= 3
-          ? null
-          : L === 2
-            ? ["poison", "burn", "shock", "blind"]
-            : ["poison", "burn"]
-        : undefined;
-    const healShare = sc === "mend" ? 0.4 * f : 0.2 * f;
+    const cures = sc === "purge" ? purgeCures(L) : undefined;
+    const healShare = SPELL_FX[sc](f);
+    const healed = [];
     for (const m of allies) {
       const amt = Math.min(maxHpOf(m) - m.hp, Math.ceil(maxHpOf(m) * healShare));
       m.hp += amt;
@@ -562,18 +650,26 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
         if (n) text = "CURED";
       }
       if (text) res.effects.push({ id: m.id, text });
+      if (amt || text === "CURED")
+        healed.push(`${m.name}${amt ? ` +${amt} HP` : ""}${text === "CURED" ? `${amt ? " and" : ""} cured` : ""}`);
     }
+    addLog(
+      s,
+      healed.length
+        ? `${SCHOOLS[sc].name}: ${healed.join(", ")}.`
+        : `${SCHOOLS[sc].name} finds ${sc === "mend" ? "no one hurt" : "nothing to heal or cure"}.`,
+    );
   } else if (sc === "insight") {
-    s.enemy.insight = { mult: 1 - 0.7 * f, by: u.id };
+    s.enemy.insight = { mult: 1 - SPELL_FX.insight(f), by: u.id };
     res.effects.push({ foe: true, text: "WEAKENED" });
   } else if (sc === "anthem") {
-    s.anthem = { turn: s.turn, bonus: 0.8 * f, by: u.id };
+    s.anthem = { turn: s.turn, bonus: SPELL_FX.anthem(f), by: u.id };
     allies.forEach((m) => res.effects.push({ id: m.id, text: "ANTHEM" }));
   } else if (sc === "ward") {
-    s.ward = { turn: s.turn, share: 1 - Math.min(0.75, 0.9 * f), by: u.id };
+    s.ward = { turn: s.turn, share: 1 - SPELL_FX.ward(f), by: u.id };
     allies.forEach((m) => res.effects.push({ id: m.id, text: "WARD" }));
   } else if (sc === "charm") {
-    const ok = rng() < 0.7 * f;
+    const ok = rng() < SPELL_FX.charm(f);
     if (ok) s.enemy.charmed = u.id;
     res.charmed = ok;
     res.effects.push({ foe: true, text: ok ? "CHARMED" : "RESISTED" });
@@ -655,6 +751,7 @@ export function defeatEnemy(s, rng = Math.random) {
   s.fame += def.tier * (1 + killed.star);
   if (def.tier === 8) s.dragonKills++;
   addLog(s, `${enemyName(killed)} is defeated. +${pay.xp} XP shared, +${pay.gold} gold.`);
+  for (const g of pay.gains) if (g.lv1 > g.lv0) addLog(s, `${g.name} reaches LV ${g.lv1}, with full HP and MP.`);
   pay.chest = rollChest(s, def, rng);
   if (s.session) {
     s.session.kills.push(killed.key);
@@ -956,7 +1053,14 @@ export function newHabit(id, name, attr, xp = 0, checkins = 0) {
   h.mp = maxMpOf(h);
   return h;
 }
+// Two companions can't share a name (case ignored), or the log couldn't tell them apart.
+export const nameTaken = (s, name) => {
+  const n = String(name).trim().toLowerCase();
+  return s.habits.some((h) => h.name.trim().toLowerCase() === n);
+};
+// Returns null when the name is already taken.
 export function addHabit(s, { name, attr }) {
+  if (nameTaken(s, name)) return null;
   const h = newHabit("h" + s.nextId++, name, attr);
   s.habits.push(h);
   addLog(s, `${name} answers, and walks with you as a ${ATTR[attr].cls}.`);
@@ -998,6 +1102,7 @@ export function startSession(s) {
     dmg: 0,
     dmgTaken: 0,
     kos: [],
+    lost: [],
     turns: 0,
     vices: [],
     dropped: 0,
@@ -1027,6 +1132,7 @@ export function finishSession(s) {
     .map((h) => {
       const a = ss.snap[h.id] || { lv: 1, m: 1, sp: 1, fl: 1 };
       const g = pay && pay.gains.find((x) => x.id === h.id);
+      const l = (ss.lost || []).find((x) => x.id === h.id);
       return {
         id: h.id,
         name: h.name,
@@ -1041,6 +1147,7 @@ export function finishSession(s) {
         fl0: a.fl,
         fl1: fleeLvOf(h).level,
         ko: isKO(h),
+        lost: l ? l.xp : 0,
       };
     });
   return {

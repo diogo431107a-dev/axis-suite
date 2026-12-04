@@ -95,7 +95,7 @@ The hero has no powers of their own. The sheet sums up your companions: every le
 
 ### Companions and the party
 
-Call a companion on the Roster, and your habit becomes one. Up to five fight in the party at once, and the rest wait on the bench. A new companion joins the party if there is room, and waits on the bench if not. Only the party can act, and only those who fight share in the rewards.
+Call a companion on the Roster, and your habit becomes one. Each companion needs a name of its own, so the battle log can tell them apart. Up to five fight in the party at once, and the rest wait on the bench. A new companion joins the party if there is room, and waits on the bench if not. Only the party can act, and only those who fight share in the rewards.
 
 Each companion's card says when you last did its habit, and has three small buttons. **Note** keeps your own words on the habit: why you keep it, what counts as doing it, what the goal is now. **Skills** shows its mastery, spell and flee levels. **History** shows how many times you did it in the last 7 and 30 days and in all, and each day you did it, newest first.
 
@@ -119,8 +119,8 @@ Once a battle starts, the only ways out are winning or running.
 ### Winning, falling and running
 
 - **Victory** pays XP, gold and fame, and moves the road on to the next foe. Sometimes the foe leaves a chest of things from the shop, and a boss always does.
-- **Knocked out:** a companion at 0 HP can't act and loses some XP. Only a Phoenix Feather brings them back.
-- **The party falls:** when everyone is down, they all wake at camp with 1 HP. Each knockout has already cost its XP. The foe keeps its wounds, and you lose no gold.
+- **Knocked out:** a companion at 0 HP can't act. Only a Phoenix Feather brings them back. A knockout alone costs no XP: if the party wins or escapes, nothing is lost.
+- **The party falls:** when everyone is down, each companion in the party loses some XP, and they all wake at camp with 1 HP. The foe keeps its wounds, and you lose no gold.
 - **Running** may fail. If it does, the party loses its turn and may drop some gold. A foe you escape keeps its wounds until you come back.
 
 ### The Angel's place
@@ -136,6 +136,8 @@ Tasks are one-off things to do. Each belongs to a school, and only a companion o
 If you have a task and no companion of its school, you'll need to recruit one or wait. That limit is deliberate.
 
 A companion with no task of its school can still cast. When you've just done its habit, choose **Spell** and then the habit itself, at the top of the list. The deed becomes the spell instead of a blow: it costs MP, counts the habit like an attack, and trains both mastery and the spell.
+
+The top of a companion's spell list says what its school does, whether it acts at once or lasts until the turn ends or until the foe's next turn, and what it does at the companion's level and the next, in fight numbers. The Spellbook says what each school does in words. In battle, outlined chips under a companion's MP show what is helping it (**WARD**, **ANTHEM**, **GUARD**), and chips under the foe's HP show what is waiting for it (**WEAKENED**, **CHARMED**). With a mouse, hover over a chip to read its effect.
 
 ### Vices
 
@@ -199,7 +201,7 @@ Every progression needs `base × level^1.8` to reach the next level.
 | Flee skill      | Escapes led      | 4    | 4, 14, 29, 49, 72            |
 | Hero level      | Attribute points | 10   | 10, 35, 72, 121, 181         |
 
-A companion has `(40 + 10 × level) × (1 + level² / 30)` max HP and `6 + 2 × level` max MP, and it carries 3 attribute points per level. A level-up fully restores HP and MP (if the companion is standing) and clears its knockout streak.
+A companion has `(40 + 10 × level) × (1 + level² / 30)` max HP and `6 + 2 × level` max MP, and it carries 3 attribute points per level. A level-up fully restores HP and MP (if the companion is standing) and clears its streak of falls.
 
 ### Attacks
 
@@ -277,9 +279,9 @@ Counters land right after a foe is hit, if it survives. Some foes have them, and
 
 Rats bite. Beetles, slugs and toadstools swipe. Centipedes, bats and skeletons maul. Spiders and serpents bite and bite back. Beasts and chests savage. Imps bite or swipe. Ghosts and slimes sweep. Giants slam. Dragons breathe. Bosses and some dragons combine these.
 
-### Knockouts
+### Knockouts and falls
 
-A knockout costs XP: 10% of the current level's requirement, plus 5% for each repeat, up to 30%. It never takes a companion below the start of their level. The repeat count clears at the next level-up.
+A knockout costs nothing by itself. When the whole party falls, each companion in it loses XP: 10% of the current level's requirement, plus 5% for each repeat, up to 30%. It never takes a companion below the start of their level. The repeat count clears at the next level-up.
 
 ### The Angel
 

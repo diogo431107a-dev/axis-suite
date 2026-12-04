@@ -18,6 +18,7 @@ Items tagged #review or #approved in the owner's notes, and what the owner asked
 | 7     | Damage formula and misses             | Done     | Misses by chance rejected; Blind stays                   |
 | 8     | Angel mode                            | Done     | Needs the lore; tuned against today's combat numbers     |
 | 9     | Falls, feathers and deed spells       | Done     | Asked for by the owner with phases 6 and 7               |
+| 10    | Spells explain themselves             | Done     | Deed spells made spells an everyday choice               |
 
 ## Done
 
@@ -94,6 +95,20 @@ The numbers are `TUNE.angel` in `web/data.js`, and the manual's spoiler part lis
 - **Phoenix Feathers** cost 72 gold instead of 90. Chests are unchanged, by the owner's choice.
 - **A deed can be a spell.** A companion can spend a habit just done on its school's spell instead of an attack. It costs MP, counts the habit and trains mastery and the spell. Tasks still cast as before.
 - **Counting a deed** ([honor.md](honor.md)): advice for the honor system, linked from the help.
+
+### Phase 10: Spells explain themselves
+
+Asked for by the owner after playing 2.0.0: nothing in the game said what Force LV 1 meant. This undoes, for spells only, the part of phase 3 that took spell effects out of the Spellbook and the battle.
+
+- **The spell list explains the companion's own school,** and only that one: what it does, a tag for when (at once, until the turn ends, until the foe's next turn), its effect at this level and the next in fight numbers, and a note if it is already up. Force and Finish also show what an attack would do instead. Charm's odds stay in words.
+- **Effects you can see.** Outlined chips beside the ailments: WARD, ANTHEM and GUARD on the party, WEAKENED and CHARMED on the foe's plate. Each has its effect in its tooltip.
+- **The Spellbook** says what each school does, in words.
+- The numbers come from one table in `rules.js` (`SPELL_FX`) that the casting reads too, so what is shown is what is cast. No balance changed.
+
+Asked for by the owner while trying it:
+
+- **The battle log has every change to HP:** spell damage, who took what from the foe's attack, poison, heals from Mend, Purge and Lunaria, and the full HP of a new level. Hits come before the counters and knockouts they cause.
+- **Only a fall costs XP.** A knockout alone costs nothing, so a win or an escape loses no XP. When the whole party falls, each companion in it loses the XP a knockout used to cost (`koPenalty`, from `gameOver`). This replaces phase 9's "each knockout still costs its XP".
 
 ## Rejected
 

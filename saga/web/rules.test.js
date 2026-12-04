@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ENEMIES, TIERS, TUNE } from "./data.js";
+import { ENEMIES, SCHOOLS, TIERS, TUNE } from "./data.js";
 import {
   addHabit,
+  attemptFlee,
+  applyDamage,
   addTask,
   addVice,
   angelFill,
   angelHere,
+  applyStatus,
   attack,
   DEED,
   attackPower,
@@ -26,6 +29,7 @@ import {
   itemCount,
   joinParty,
   logVice,
+  lvOf,
   maxHpOf,
   maxMpOf,
   memberGuard,
@@ -33,6 +37,8 @@ import {
   removeVice,
   seed,
   spawnEnemy,
+  spellActive,
+  spellInfo,
   startSession,
   setHabitNote,
   sheetAttr,
@@ -86,6 +92,23 @@ describe("deleting", () => {
     removeVice(s, v.id);
     expect(s.vices).toEqual([]);
     expect(sheetAttr(s, "body")).toBe(1);
+  });
+});
+
+describe("a companion's name", () => {
+  it("can't be one already in use, case and spaces ignored", () => {
+    const s = seed();
+    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
+    expect(addHabit(s, { name: " pilates ", attr: "craft" })).toBeNull();
+    expect(s.habits.length).toBe(1);
+    expect(addHabit(s, { name: "Pilates at home", attr: "body" })).toBeTruthy();
+  });
+
+  it("is free again once its companion is deleted", () => {
+    const s = seed();
+    const h = addHabit(s, { name: "Pilates", attr: "body" });
+    removeHabit(s, h.id);
+    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
   });
 });
 
@@ -393,6 +416,47 @@ describe("the Angel's place", () => {
   });
 });
 
+describe("XP lost to knockouts", () => {
+  const party = () => {
+    const s = seed();
+    const a = addHabit(s, { name: "Pilates", attr: "body" });
+    const b = addHabit(s, { name: "Sleep", attr: "vitality" });
+    joinParty(s, a.id);
+    joinParty(s, b.id);
+    for (const u of [a, b]) u.xp = 15; // most of the way to LV 2
+    startSession(s);
+    return { s, a, b };
+  };
+
+  it("is nothing for a knockout alone", () => {
+    const { s, a } = party();
+    applyDamage(s, a, a.hp);
+    expect(a.hp).toBe(0);
+    expect(a.xp).toBe(15);
+    expect(s.log[0].text).toBe("Pilates is knocked out.");
+  });
+
+  it("is taken from everyone when the whole party falls", () => {
+    const { s, a, b } = party();
+    applyDamage(s, a, a.hp);
+    applyDamage(s, b, b.hp);
+    const lost = gameOver(s);
+    expect(a.xp).toBeLessThan(15);
+    expect(b.xp).toBeLessThan(15);
+    expect(lost.map((l) => l.xp)).toEqual([15 - a.xp, 15 - b.xp]);
+    expect(s.log[0].text).toBe(`The fall costs XP: Pilates −${15 - a.xp}, Sleep −${15 - b.xp}.`);
+    expect(finishSession(s).members.map((m) => m.lost)).toEqual([15 - a.xp, 15 - b.xp]);
+  });
+
+  it("is nothing when the rest of the party escapes", () => {
+    const { s, a } = party();
+    applyDamage(s, a, a.hp);
+    expect(attemptFlee(s, () => 0).ok).toBe(true);
+    finishSession(s);
+    expect(a.xp).toBe(15);
+  });
+});
+
 describe("the party falls", () => {
   const fallen = () => {
     const s = seed();
@@ -477,6 +541,149 @@ describe("a deed as a spell", () => {
     expect(t.done).toBe(true);
     expect(u.checkins).toBe(0);
     expect(u.casts).toBe(1);
+  });
+});
+
+describe("a spell explains itself", () => {
+  const quiet = () => 0.5;
+  const ready = (attr) => {
+    const s = seed();
+    const u = addHabit(s, { name: "Habit", attr });
+    joinParty(s, u.id);
+    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === "frost-giant"));
+    s.enemy.hp = s.enemy.maxHp = 1e6;
+    return { s, u };
+  };
+
+  it("says what its own school does, and when", () => {
+    const { s, u } = ready("body");
+    const i = spellInfo(s, u);
+    expect(i.school).toBe("force");
+    expect(i.when).toBe("now");
+    expect(i.does).toBe(SCHOOLS.force.does);
+    expect(spellInfo(s, ready("order").u).when).toBe("turn");
+    expect(spellInfo(s, ready("mind").u).when).toBe("foe");
+  });
+
+  it("gives Force's damage as a cast would deal it", () => {
+    const { s, u } = ready("body");
+    const said = Number(spellInfo(s, u).now.match(/About (\d+) damage/)[1]);
+    const dealt = castSpell(s, u.id, DEED, quiet).dmg;
+    expect(Math.abs(said - dealt)).toBeLessThanOrEqual(1);
+  });
+
+  it("grows at the next level", () => {
+    const num = (t) => Number(t.match(/(\d+)/)[1]);
+    for (const attr of ["body", "vitality", "mind", "craft", "order", "resolve"]) {
+      const { s, u } = ready(attr);
+      expect(num(spellInfo(s, u, 5).now)).toBeGreaterThan(num(spellInfo(s, u, 1).now));
+    }
+  });
+
+  it("keeps Charm's odds in words", () => {
+    const { s, u } = ready("charisma");
+    expect(spellInfo(s, u).now).not.toMatch(/\d/);
+  });
+
+  it("knows Ward and Anthem last only the turn they were cast", () => {
+    for (const [attr, sc] of [
+      ["order", "ward"],
+      ["craft", "anthem"],
+    ]) {
+      const { s, u } = ready(attr);
+      expect(spellActive(s, sc)).toBe(false);
+      castSpell(s, u.id, DEED, quiet);
+      expect(spellActive(s, sc)).toBe(true);
+      expect(spellInfo(s, u).active).toBe(true);
+      endTurn(s, quiet);
+      expect(spellActive(s, sc)).toBe(false);
+    }
+  });
+
+  it("knows Insight and Charm wait on the foe until its turn uses them up", () => {
+    for (const [attr, sc] of [
+      ["mind", "insight"],
+      ["charisma", "charm"],
+    ]) {
+      const { s, u } = ready(attr);
+      castSpell(s, u.id, DEED, () => 0); // a sure charm
+      expect(spellActive(s, sc)).toBe(true);
+      endTurn(s, quiet);
+      expect(spellActive(s, sc)).toBe(false);
+    }
+  });
+});
+
+describe("the battle log", () => {
+  const quiet = () => 0.5;
+  const ready = (attr, foe = "frost-giant") => {
+    const s = seed();
+    const u = addHabit(s, { name: "Habit", attr });
+    joinParty(s, u.id);
+    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === foe));
+    s.enemy.hp = s.enemy.maxHp = 1e6;
+    return { s, u };
+  };
+  const at = (s, part) => s.log.findIndex((l) => l.text.includes(part)); // 0 is the newest
+
+  it("has the damage a spell deals", () => {
+    const { s, u } = ready("body");
+    const res = castSpell(s, u.id, DEED, quiet);
+    expect(s.log[0].text).toBe(`Force hits Frost Giant for ${res.dmg}.`);
+  });
+
+  it("has a blow before the counter it drew", () => {
+    const { s, u } = ready("body", "cave-bear");
+    attack(s, u.id, quiet);
+    expect(at(s, "hits back")).toBeGreaterThanOrEqual(0);
+    expect(at(s, "hits back")).toBeLessThan(at(s, "Habit hits"));
+  });
+
+  it("has poison's bite at the end of the turn", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    applyStatus(u, "poison");
+    endTurn(s, quiet);
+    expect(at(s, "from poison")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("names who took what from the foe's attack", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    const hp = u.hp;
+    endTurn(s, quiet);
+    expect(at(s, `Habit takes ${hp - u.hp}`)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("has what Mend heals", () => {
+    const { s, u } = ready("vitality");
+    u.hp = 10;
+    castSpell(s, u.id, DEED, quiet);
+    expect(s.log.some((l) => l.text === `Mend: Habit +${u.hp - 10} HP.`)).toBe(true);
+  });
+
+  it("has what Lunaria gives back at the end of a turn", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    Object.assign(s.angel, { who: "lunaria", left: 3 });
+    u.hp = maxHpOf(u) - 10;
+    endTurn(s, quiet);
+    expect(at(s, "Lunaria tends the party: Habit +")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("has a level reached after a victory", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    s.enemy.hp = 1;
+    s.enemy.eng[u.id] = 1;
+    u.xp = lvOf(u).need - 1; // one XP short of LV 2
+    attack(s, u.id, quiet);
+    expect(lvOf(u).level).toBe(2);
+    expect(at(s, "Habit reaches LV 2, with full HP and MP.")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("has the foe's attack before the knockouts it caused", () => {
+    const { s, u } = ready("body");
+    u.hp = 1;
+    endTurn(s, quiet);
+    expect(at(s, "is knocked out")).toBeGreaterThanOrEqual(0);
+    expect(at(s, "is knocked out")).toBeLessThan(at(s, "attacks with"));
   });
 });
 

@@ -4,6 +4,12 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Minor:** Spells say what they do. Choosing **Spell** shows what the companion's school does, whether it acts at once or lasts, and its effect at its level and the next (damage, percentages). The Spellbook says what each school does. In battle, outlined chips show what's up: WARD, ANTHEM and GUARD under the party's MP, WEAKENED and CHARMED under the foe's HP.
+- **Minor:** A knocked-out companion no longer loses XP on the spot. XP is lost only when the whole party falls, by every companion in it, so a win or a successful escape costs none. The battle report shows what the fall cost.
+
+- **Fix:** A new companion can't take a name another companion already has (capitals don't matter), so the battle log can always tell them apart. Companions that already share a name keep it.
+- **Fix:** The battle log shows every change to HP in a turn: the damage a Force or Finish spell deals, who took how much from the foe's attack, poison at the end of the turn, what Mend, Purge and Lunaria heal, and the full HP of a companion who reaches a new level. Hits are listed before the counters and knockouts they cause.
+
 ## 2.0.0 — 2026-12-04
 
 - **Minor:** When the whole party falls, the foe keeps its wounds and the Angel stays with the turns she has left. Each knockout still costs its XP, and no gold is lost.

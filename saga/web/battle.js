@@ -42,7 +42,9 @@ import {
   angelPlace,
   bagCount,
   closePicker,
+  effectChips,
   esc,
+  foeChips,
   go,
   hpBar,
   hpColor,
@@ -300,7 +302,7 @@ export function updateCmd() {
         return `<div class="cmd-row ${ko ? "is-ko" : ""} ${!canAct(s, u) ? "is-off" : ""}" style="--c:${a.color}">
       <canvas class="px" data-sprite="comp:${u.id}" data-s="2"></canvas>
       <span><span class="cmd-name">${esc(u.name)}</span><span class="cmd-meta">${a.icon} ${a.cls} · LV ${lvOf(u).level} · ${rowStatus(s, u)}</span>
-        <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${statusChips(u)}</span>
+        <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${statusChips(u, effectChips(s, u))}</span>
       <span class="row-cmds">
         <button class="btn small primary" data-action="act" data-id="${id}" title="A deed done" ${off ? "disabled" : ""}>Attack${off ? "" : ` ${i + 1}`}</button>
         <button class="btn small magic" data-action="openSpells" data-user="${id}" title="${SCHOOLS[sc].name} LV ${spellLvOf(u).level}" ${off ? "disabled" : ""}>Spell</button>
@@ -311,6 +313,8 @@ export function updateCmd() {
       })
       .join("") || '<p class="hint">No one is in the party. Add companions from the Roster.</p>';
   hydrate(list);
+  const fx = document.getElementById("pl-fx");
+  if (fx) fx.innerHTML = foeChips(s);
   const place = document.getElementById("angel-place");
   if (place) {
     place.innerHTML = angelPlace(s);
