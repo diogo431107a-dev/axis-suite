@@ -6,6 +6,7 @@ import {
   addVice,
   angelFill,
   angelHere,
+  applyStatus,
   attack,
   DEED,
   attackPower,
@@ -549,6 +550,47 @@ describe("a spell explains itself", () => {
       endTurn(s, quiet);
       expect(spellActive(s, sc)).toBe(false);
     }
+  });
+});
+
+describe("the battle log", () => {
+  const quiet = () => 0.5;
+  const ready = (attr, foe = "frost-giant") => {
+    const s = seed();
+    const u = addHabit(s, { name: "Habit", attr });
+    joinParty(s, u.id);
+    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === foe));
+    s.enemy.hp = s.enemy.maxHp = 1e6;
+    return { s, u };
+  };
+  const at = (s, part) => s.log.findIndex((l) => l.text.includes(part)); // 0 is the newest
+
+  it("has the damage a spell deals", () => {
+    const { s, u } = ready("body");
+    const res = castSpell(s, u.id, DEED, quiet);
+    expect(s.log[0].text).toBe(`Force hits Frost Giant for ${res.dmg}.`);
+  });
+
+  it("has a blow before the counter it drew", () => {
+    const { s, u } = ready("body", "cave-bear");
+    attack(s, u.id, quiet);
+    expect(at(s, "hits back")).toBeGreaterThanOrEqual(0);
+    expect(at(s, "hits back")).toBeLessThan(at(s, "Habit hits"));
+  });
+
+  it("has poison's bite at the end of the turn", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    applyStatus(u, "poison");
+    endTurn(s, quiet);
+    expect(at(s, "from poison")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("has the foe's attack before the knockouts it caused", () => {
+    const { s, u } = ready("body");
+    u.hp = 1;
+    endTurn(s, quiet);
+    expect(at(s, "is knocked out")).toBeGreaterThanOrEqual(0);
+    expect(at(s, "is knocked out")).toBeLessThan(at(s, "attacks:"));
   });
 });
 

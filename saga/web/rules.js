@@ -221,6 +221,7 @@ export function tickStatuses(s) {
   for (const u of standing(s)) {
     if (hasStatus(u, "poison")) {
       const dmg = Math.max(1, Math.ceil(maxHpOf(u) * TUNE.status.poison));
+      addLog(s, `${u.name} takes ${dmg} from poison.`);
       const r = applyDamage(s, u, dmg);
       ticks.push({ id: u.id, name: u.name, dmg, ko: r.ko });
     }
@@ -289,8 +290,10 @@ export function angelEcho(s, u, res, rng) {
   let dmg = attackPower(u) * TUNE.angel.lunaria.echo * (0.9 + rng() * 0.2);
   if (hasStatus(u, "shock")) dmg /= 2;
   const target = enemyName(s.enemy);
-  const hit = hitFoe(s, u, Math.round(dmg), rng, { counters: false });
-  addLog(s, `${u.name} strikes ${target} again for ${hit.dmg}.`);
+  const hit = hitFoe(s, u, Math.round(dmg), rng, {
+    counters: false,
+    say: (d) => `${u.name} strikes ${target} again for ${d}.`,
+  });
   res.echo = { dmg: hit.dmg, hpAfter: hit.hpAfter };
   res.kill = hit.kill;
   res.gameOver = hit.gameOver;
@@ -394,9 +397,10 @@ export function closeTurn(s) {
 export function endTurn(s, rng = Math.random) {
   const foe = enemyName(s.enemy),
     turn = s.turn;
+  const top = s.log[0];
   const { events, charmed } = foeTurn(s, rng);
   const total = events.reduce((a, e) => a + e.dmg, 0);
-  if (events.length)
+  if (events.length) {
     addLog(
       s,
       `${foe} attacks: ${events
@@ -404,6 +408,10 @@ export function endTurn(s, rng = Math.random) {
         .filter((m, i, a) => a.indexOf(m) === i)
         .join(", ")} for ${total} damage.`,
     );
+    // The attack goes in the log before the knockouts it caused, which were written as they happened.
+    const at = top ? s.log.indexOf(top) : s.log.length;
+    if (at > 1) s.log.splice(at - 1, 0, s.log.shift());
+  }
   const { ticks, over, regen } = closeTurn(s);
   s.lastTurn = { turn, foe, events, ticks, regen, charmed, gameOver: over, dismissed: false };
   return s.lastTurn;
@@ -415,8 +423,8 @@ export function spendAction(s, u) {
   u.lastActedTurn = s.turn;
   if (!hasStatus(u, "burn")) return 0;
   const burn = Math.max(1, Math.ceil(maxHpOf(u) * TUNE.status.burn));
-  applyDamage(s, u, burn);
   addLog(s, `${u.name} burns for ${burn}.`);
+  applyDamage(s, u, burn);
   return burn;
 }
 export function attackPower(u) {
@@ -432,7 +440,8 @@ export function defenseOf(def) {
 // About how hard a companion hits the foe in front of it, after its defense.
 export const blowAgainst = (u, e) => attackPower(u) * (1 - defenseOf(enemyDef(e)));
 // Damage landing on the foe: its defense, Alecta's attention, Anthem bonus, first/last-hit credit, then victory or a counter.
-export function hitFoe(s, u, dmg, rng, { counters = true } = {}) {
+// `say` turns the damage dealt into the log line, written as it lands, before any victory or counter.
+export function hitFoe(s, u, dmg, rng, { counters = true, say } = {}) {
   const e = s.enemy,
     hpBefore = e.hp;
   dmg = Math.max(1, Math.round(dmg * (1 - defenseOf(enemyDef(e)))));
@@ -444,6 +453,7 @@ export function hitFoe(s, u, dmg, rng, { counters = true } = {}) {
   }
   e.hp = Math.max(0, e.hp - dmg);
   const dealt = hpBefore - e.hp;
+  if (say) addLog(s, say(dealt));
   credit(s, u.id, dealt);
   s.angel.dealt += dealt / e.maxHp;
   if (dealt > 0 && !e.firstHit) {
@@ -489,8 +499,9 @@ export function attack(s, id, rng = Math.random, now = Date.now()) {
     hit.gameOver = isWiped(s);
     if (hit.gameOver) gameOver(s);
   } else {
-    hit = hitFoe(s, u, Math.round(dmg), rng);
-    addLog(s, `${u.name} hits ${target} for ${hit.dmg}${crit ? " (critical!)" : ""}.`);
+    hit = hitFoe(s, u, Math.round(dmg), rng, {
+      say: (d) => `${u.name} hits ${target} for ${d}${crit ? " (critical!)" : ""}.`,
+    });
   }
   return angelEcho(s, u, { u, crit, miss, burn, masteryUp, ...hit }, rng);
 }
@@ -601,7 +612,11 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
     const mult = spellMult(s, sc, f);
     let dmg = attackPower(u) * mult * (0.9 + rng() * 0.2);
     if (hasStatus(u, "shock")) dmg /= 2;
-    Object.assign(res, hitFoe(s, u, Math.round(dmg), rng));
+    const target = enemyName(s.enemy);
+    Object.assign(
+      res,
+      hitFoe(s, u, Math.round(dmg), rng, { say: (d) => `${SCHOOLS[sc].name} hits ${target} for ${d}.` }),
+    );
     return angelEcho(s, u, res, rng);
   }
   if (sc === "mend" || sc === "purge") {
