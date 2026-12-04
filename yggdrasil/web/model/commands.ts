@@ -299,14 +299,15 @@ export function setCollapsed(ctx: Ctx, id: string, collapsed: boolean): Result |
 }
 
 /**
- * Alt+Shift+Up / Down: collapses every bullet with children inside the zoomed-in one (or the
- * whole tree), or expands every collapsed one. The zoomed-in bullet itself is left as it is.
+ * Collapses every bullet with children, or expands every collapsed one: in `ids` and everything
+ * under them (Collapse all / Expand all in the bullet's menu), or by default everything inside
+ * the zoomed-in bullet (Alt+Shift+Up / Down). The zoomed-in bullet itself is left as it is.
  * Hidden completed bullets count too, so they are folded the same when shown again.
  */
-export function setAllCollapsed(ctx: Ctx, collapsed: boolean): Result | null {
+export function setAllCollapsed(ctx: Ctx, collapsed: boolean, ids?: readonly string[]): Result | null {
   const ops: Op[] = [];
   // A stack rather than recursion: an imported outline can be very deep.
-  const stack = [...liveChildren(ctx, ctx.root)];
+  const stack = ids ? ids.filter((id) => id !== ctx.root) : liveChildren(ctx, ctx.root);
   while (stack.length > 0) {
     const id = stack.pop()!;
     const kids = liveChildren(ctx, id);

@@ -6,6 +6,7 @@ import type { Field } from "../model/ui.ts";
 import { localDate } from "../text/dates.ts";
 import { makeLink, toggleWrap, type Edit } from "../text/format.ts";
 import { caretClientX, onFirstLine, onLastLine, sourceOffsetOnLine } from "./caret.ts";
+import { foldAll } from "./fold.ts";
 import { askWhereToMove } from "./move.ts";
 import { zoomTo } from "./nav.ts";
 
@@ -48,30 +49,6 @@ function complete(o: Outliner, ids: string[], editing: boolean): void {
   if (hidden && next) {
     if (editing) o.ui.setCaret(next, o.store.get(next)!.content.length);
     else o.ui.select({ parentId: o.store.get(next)!.parentId, anchor: next, head: next }, [next]);
-  }
-}
-
-/**
- * Alt+Shift+Up / Down: collapses or expands everything inside the zoomed-in bullet, as one undo
- * step. A caret or selection that would be folded out of sight moves to the bullet that hides it.
- */
-function foldAll(o: Outliner, collapsed: boolean, focusId: string, editing: boolean): void {
-  const ctx = o.ctx();
-  const result = cmd.setAllCollapsed(ctx, collapsed);
-  if (!result) return;
-  // Worked out before the change, so that redo puts the focus there too. An open search shows
-  // all its bullets, collapsed or not, so then nothing disappears.
-  const folded = new Set(result.ops.map((op) => op.id));
-  const target =
-    collapsed && o.ui.view.filter === null
-      ? cmd.outermostHidden({ ...ctx, expanded: (id) => ctx.expanded(id) && !folded.has(id) }, focusId)
-      : focusId;
-  if (target === focusId) {
-    o.commit(result);
-  } else if (editing) {
-    o.commit({ ...result, caret: { id: target, offset: o.store.get(target)?.content.length ?? 0 } });
-  } else if (o.commit(result, { after: { kind: "blocks", ids: [target] } })) {
-    o.ui.select({ parentId: o.store.get(target)!.parentId, anchor: target, head: target }, [target]);
   }
 }
 
@@ -144,7 +121,7 @@ export function editorKeyDown(o: Outliner, e: Keys, ta: HTMLTextAreaElement, id:
     case "ArrowDown": {
       const up = key === "ArrowUp";
       if (e.altKey && e.shiftKey && !mod) {
-        foldAll(o, up, id, true);
+        foldAll(o, up);
         return handled();
       }
       if (mod && e.shiftKey && !e.altKey) {
@@ -285,7 +262,7 @@ export function selectionKeyDown(o: Outliner, e: Keys): void {
       const up = key === "ArrowUp";
       const ctx = o.ctx();
       if (e.altKey && e.shiftKey && !mod) {
-        foldAll(o, up, sel.head, false);
+        foldAll(o, up);
       } else if (mod && e.shiftKey) {
         o.run((c) => (up ? cmd.moveUp(c, ids) : cmd.moveDown(c, ids)));
       } else if (mod) {

@@ -498,6 +498,16 @@ describe("other commands", () => {
     check(store, cmd.setAllCollapsed(ctxOf(store, "A"), false), "A [+]\n  B\n    C\nE\n  G");
   });
 
+  it("folds given bullets with everything under them, but never the zoomed-in one", () => {
+    const store = build("A\n  B\n    C\n  D [+]\n    F\nE\n  G");
+    check(store, cmd.setAllCollapsed(ctxOf(store), true, ["A"]), "A [+]\n  B [+]\n    C\n  D [+]\n    F\nE\n  G");
+    check(
+      store,
+      cmd.setAllCollapsed(ctxOf(store, "A"), false, ["A", "B"]),
+      "A [+]\n  B\n    C\n  D [+]\n    F\nE\n  G",
+    );
+  });
+
   it("finds the outermost bullet a hidden one is folded into", () => {
     const store = build("A [+]\n  B [+]\n    C\nE");
     expect(cmd.outermostHidden(ctxOf(store), "C")).toBe("A");
