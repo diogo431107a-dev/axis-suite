@@ -1,12 +1,28 @@
 // The menu of a bullet's dot (right-click the dot, or the ⋯ button on the row). It offers only
 // what the user may do: a bullet shared with them to read can only be zoomed into, starred, exported or linked.
 // Starring is also Alt+S, duplicating Alt+M, moving Alt+Shift+M. Zoom in is here for phones, where
-// the dot is hard to tap. Move to… and Duplicate act on the selected bullets when this is one of them.
+// the dot is hard to tap. Collapse all / Expand all fold the bullet and everything under it (Alt+Shift+Up
+// / Down do the whole page). Move to…, Duplicate and the folding act on the selected bullets when
+// this is one of them.
 // (The top of a bullet shared with them is never a row: it is taken off their list in the sidebar.)
 import { useEffect, useRef, type ReactNode } from "react";
-import { Check, Copy, CornerDownRight, Download, Link, Paperclip, Share2, Star, Trash2, ZoomIn } from "lucide-react";
+import {
+  Check,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Copy,
+  CornerDownRight,
+  Download,
+  Link,
+  Paperclip,
+  Share2,
+  Star,
+  Trash2,
+  ZoomIn,
+} from "lucide-react";
 import { attachFiles, pickFiles } from "../files/upload.ts";
 import * as cmd from "../model/commands.ts";
+import { foldAll } from "./fold.ts";
 import { useNode, useOutliner } from "./hooks.ts";
 import { askWhereToMove } from "./move.ts";
 import { pathOf, zoomTo } from "./nav.ts";
@@ -41,6 +57,7 @@ export function BulletMenu({ id, onClose }: Props) {
   const role = o.store.roleOf(id);
   // The selected bullets, when this is one of them.
   const targets = o.ui.isSelected(id) && o.ui.selection ? o.ui.selection.ids : [id];
+  const hasKids = targets.some((t) => o.store.children(t).some((k) => o.store.get(k)?.deletedAt === null));
 
   return (
     <div
@@ -57,6 +74,16 @@ export function BulletMenu({ id, onClose }: Props) {
       >
         Zoom in
       </Item>
+      {hasKids && (
+        <>
+          <Item icon={<ChevronsDownUp className="h-4 w-4" />} onClick={act(() => foldAll(o, true, targets))}>
+            Collapse all
+          </Item>
+          <Item icon={<ChevronsUpDown className="h-4 w-4" />} onClick={act(() => foldAll(o, false, targets))}>
+            Expand all
+          </Item>
+        </>
+      )}
       <Item icon={<Star className="h-4 w-4" />} onClick={act(() => o.run((ctx) => cmd.toggleStar(ctx, [id])))}>
         {node.starred ? "Remove star" : "Star"}
       </Item>

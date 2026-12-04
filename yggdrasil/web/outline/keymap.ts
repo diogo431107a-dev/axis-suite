@@ -6,6 +6,7 @@ import type { Field } from "../model/ui.ts";
 import { localDate } from "../text/dates.ts";
 import { makeLink, toggleWrap, type Edit } from "../text/format.ts";
 import { caretClientX, onFirstLine, onLastLine, sourceOffsetOnLine } from "./caret.ts";
+import { foldAll } from "./fold.ts";
 import { askWhereToMove } from "./move.ts";
 import { zoomTo } from "./nav.ts";
 
@@ -119,6 +120,10 @@ export function editorKeyDown(o: Outliner, e: Keys, ta: HTMLTextAreaElement, id:
     case "ArrowUp":
     case "ArrowDown": {
       const up = key === "ArrowUp";
+      if (e.altKey && e.shiftKey && !mod) {
+        foldAll(o, up);
+        return handled();
+      }
       if (mod && e.shiftKey && !e.altKey) {
         o.run((ctx) => (up ? cmd.moveUp(ctx, [id]) : cmd.moveDown(ctx, [id])));
         return handled();
@@ -256,7 +261,9 @@ export function selectionKeyDown(o: Outliner, e: Keys): void {
     case "ArrowDown": {
       const up = key === "ArrowUp";
       const ctx = o.ctx();
-      if (mod && e.shiftKey) {
+      if (e.altKey && e.shiftKey && !mod) {
+        foldAll(o, up);
+      } else if (mod && e.shiftKey) {
         o.run((c) => (up ? cmd.moveUp(c, ids) : cmd.moveDown(c, ids)));
       } else if (mod) {
         o.commit({ ops: ids.flatMap((id) => cmd.setCollapsed(ctx, id, up)?.ops ?? []) });

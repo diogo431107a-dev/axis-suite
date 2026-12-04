@@ -46,7 +46,7 @@ deploy/
 
 ## Using it
 
-Click any text to edit it; the caret lands on the character you clicked. A bullet's dot zooms into it (drag the dot to move the bullet; right-click it for its menu). The menu is also the ⋯ at the row's right, which appears on hover, and is always shown on a phone: its **Zoom in** is the easy way there, **Duplicate** copies the bullet with everything under it (Alt+M), and **Move to…** (Alt+Shift+M) asks where to move it: type part of a bullet's name, pick it with ↑/↓ and Enter, and the bullet goes first inside it, with everything under it. The URL of a zoomed-in bullet is `/n/<id>`, so Back and Forward work and links to bullets can be shared with yourself.
+Click any text to edit it; the caret lands on the character you clicked. A bullet's dot zooms into it (drag the dot to move the bullet; right-click it for its menu). The menu is also the ⋯ at the row's right, which appears on hover, and is always shown on a phone: its **Zoom in** is the easy way there, **Collapse all** / **Expand all** fold or unfold the bullet with everything under it, **Duplicate** copies the bullet with everything under it (Alt+M), and **Move to…** (Alt+Shift+M) asks where to move it: type part of a bullet's name, pick it with ↑/↓ and Enter, and the bullet goes first inside it, with everything under it. The URL of a zoomed-in bullet is `/n/<id>`, so Back and Forward work and links to bullets can be shared with yourself.
 
 | Keys                                | Action                                                                              |
 | ----------------------------------- | ----------------------------------------------------------------------------------- |
@@ -58,6 +58,7 @@ Click any text to edit it; the caret lands on the character you clicked. A bulle
 | ↑ / ↓                               | Previous / next bullet, from the first / last line                                  |
 | Ctrl+Shift+↑ / ↓                    | Move the bullet up / down, out of its parent at either end                          |
 | Ctrl+↑ / Ctrl+↓                     | Collapse / expand                                                                   |
+| Alt+Shift+↑ / ↓                     | Collapse / expand every bullet inside the zoomed-in one (or the whole tree)         |
 | Alt+→ / Alt+←, also Ctrl+] / Ctrl+[ | Zoom in / out                                                                       |
 | Ctrl+Enter                          | Complete / uncomplete                                                               |
 | Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y     | Undo / redo                                                                         |
