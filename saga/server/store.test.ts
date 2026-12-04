@@ -1,8 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountError, SESSION_IDLE_MS, createAccounts, normalizeInvite, type Accounts } from "./accounts.ts";
 import { openDatabase } from "./db.ts";
 import { RANKING_SIZE, createSaves, type Saves, type Summary } from "./saves.ts";
+
+// Real hashing is slow on purpose; password.test.ts checks it. Here a quick stand-in does (vi.mock runs first).
+vi.mock("./password.ts", () => ({
+  hashPassword: async (password: string) => `test$${password}`,
+  verifyPassword: async (password: string, stored: string) => stored === `test$${password}`,
+}));
 
 let db: DatabaseSync;
 let accounts: Accounts;

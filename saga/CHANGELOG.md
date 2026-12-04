@@ -4,6 +4,8 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Fix:** Development only: Saga's account tests use a quick stand-in for password hashing, and the real hashing is checked once in its own test, so they run several times faster.
+
 ## 2.1.0 — 2026-12-04
 
 - **Minor:** Spells say what they do. Choosing **Spell** shows what the companion's school does, whether it acts at once or lasts, and its effect at its level and the next (damage, percentages). The Spellbook says what each school does. In battle, outlined chips show what's up: WARD, ANTHEM and GUARD under the party's MP, WEAKENED and CHARMED under the foe's HP.
