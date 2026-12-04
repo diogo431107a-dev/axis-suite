@@ -4,6 +4,29 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.256 — 2026-12-04
+
+Saga 2.0.0: new damage numbers and a kinder fall. Companions hit harder and grow faster with level, and foes turn aside part of each blow by their kind. When the party falls, the foe keeps its wounds and the Angel stays. A habit just done can be cast as a spell, Phoenix Feathers cost 72 gold, and the inn has a room and an innkeeper. Nothing by hand.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.33  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 2.0.0   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.66  |
+
 ## 0.0.254 — 2026-12-04
 
 Yggdrasil 1.3.0: collapse all / expand all. Alt+Shift+↑ / ↓ fold or unfold everything on the page, and the bullet's ⋯ menu has Collapse all and Expand all for that bullet with everything under it. Nothing by hand.

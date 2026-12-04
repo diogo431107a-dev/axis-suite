@@ -4,6 +4,8 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+## 2.0.0 — 2026-12-04
+
 - **Minor:** When the whole party falls, the foe keeps its wounds and the Angel stays with the turns she has left. Each knockout still costs its XP, and no gold is lost.
 - **Fix:** When the last companion fell, the party could be seen standing again before "The party falls" appeared. It now stays down until then.
 - **Minor:** Phoenix Feathers cost 72 gold instead of 90.
