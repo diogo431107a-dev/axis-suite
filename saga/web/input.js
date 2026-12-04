@@ -388,6 +388,10 @@ app.addEventListener("submit", (e) => {
   if (f.id === "add-form") {
     const attr = (f.querySelector('input[name="attr"]:checked') || {}).value || "body";
     const h = addHabit(state, { name, attr });
+    if (!h) {
+      showFormErr(f, `${name} already walks with you. Give this one another name.`);
+      return;
+    }
     state.ui.adding = false;
     if (state.ui.filter !== attr) state.ui.filter = "all";
     joinParty(state, h.id); // with the party full, the new companion waits on the bench
@@ -407,6 +411,18 @@ app.addEventListener("submit", (e) => {
   }
   render();
 });
+// Shows an error in a form without redrawing it, so what was typed and chosen stays, and selects the name.
+function showFormErr(f, text) {
+  let el = f.querySelector(".form-err");
+  if (!el) {
+    el = document.createElement("span");
+    el.className = "form-err";
+    f.querySelector(".form-actions").prepend(el);
+  }
+  el.textContent = text;
+  f.elements.name.focus();
+  f.elements.name.select();
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.ui.picker) {
     closePicker();

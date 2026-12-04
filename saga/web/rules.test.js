@@ -95,6 +95,23 @@ describe("deleting", () => {
   });
 });
 
+describe("a companion's name", () => {
+  it("can't be one already in use, case and spaces ignored", () => {
+    const s = seed();
+    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
+    expect(addHabit(s, { name: " pilates ", attr: "craft" })).toBeNull();
+    expect(s.habits.length).toBe(1);
+    expect(addHabit(s, { name: "Pilates at home", attr: "body" })).toBeTruthy();
+  });
+
+  it("is free again once its companion is deleted", () => {
+    const s = seed();
+    const h = addHabit(s, { name: "Pilates", attr: "body" });
+    removeHabit(s, h.id);
+    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
+  });
+});
+
 describe("a companion's note", () => {
   it("starts empty, is trimmed and has a limit", () => {
     const s = seed();

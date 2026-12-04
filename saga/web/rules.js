@@ -1053,7 +1053,14 @@ export function newHabit(id, name, attr, xp = 0, checkins = 0) {
   h.mp = maxMpOf(h);
   return h;
 }
+// Two companions can't share a name (case ignored), or the log couldn't tell them apart.
+export const nameTaken = (s, name) => {
+  const n = String(name).trim().toLowerCase();
+  return s.habits.some((h) => h.name.trim().toLowerCase() === n);
+};
+// Returns null when the name is already taken.
 export function addHabit(s, { name, attr }) {
+  if (nameTaken(s, name)) return null;
   const h = newHabit("h" + s.nextId++, name, attr);
   s.habits.push(h);
   addLog(s, `${name} answers, and walks with you as a ${ATTR[attr].cls}.`);

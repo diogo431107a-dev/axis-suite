@@ -95,7 +95,7 @@ The hero has no powers of their own. The sheet sums up your companions: every le
 
 ### Companions and the party
 
-Call a companion on the Roster, and your habit becomes one. Up to five fight in the party at once, and the rest wait on the bench. A new companion joins the party if there is room, and waits on the bench if not. Only the party can act, and only those who fight share in the rewards.
+Call a companion on the Roster, and your habit becomes one. Each companion needs a name of its own, so the battle log can tell them apart. Up to five fight in the party at once, and the rest wait on the bench. A new companion joins the party if there is room, and waits on the bench if not. Only the party can act, and only those who fight share in the rewards.
 
 Each companion's card says when you last did its habit, and has three small buttons. **Note** keeps your own words on the habit: why you keep it, what counts as doing it, what the goal is now. **Skills** shows its mastery, spell and flee levels. **History** shows how many times you did it in the last 7 and 30 days and in all, and each day you did it, newest first.
 
