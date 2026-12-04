@@ -119,8 +119,8 @@ Once a battle starts, the only ways out are winning or running.
 ### Winning, falling and running
 
 - **Victory** pays XP, gold and fame, and moves the road on to the next foe. Sometimes the foe leaves a chest of things from the shop, and a boss always does.
-- **Knocked out:** a companion at 0 HP can't act and loses some XP. Only a Phoenix Feather brings them back.
-- **The party falls:** when everyone is down, they all wake at camp with 1 HP. Each knockout has already cost its XP. The foe keeps its wounds, and you lose no gold.
+- **Knocked out:** a companion at 0 HP can't act. Only a Phoenix Feather brings them back. A knockout alone costs no XP: if the party wins or escapes, nothing is lost.
+- **The party falls:** when everyone is down, each companion in the party loses some XP, and they all wake at camp with 1 HP. The foe keeps its wounds, and you lose no gold.
 - **Running** may fail. If it does, the party loses its turn and may drop some gold. A foe you escape keeps its wounds until you come back.
 
 ### The Angel's place
@@ -201,7 +201,7 @@ Every progression needs `base × level^1.8` to reach the next level.
 | Flee skill      | Escapes led      | 4    | 4, 14, 29, 49, 72            |
 | Hero level      | Attribute points | 10   | 10, 35, 72, 121, 181         |
 
-A companion has `(40 + 10 × level) × (1 + level² / 30)` max HP and `6 + 2 × level` max MP, and it carries 3 attribute points per level. A level-up fully restores HP and MP (if the companion is standing) and clears its knockout streak.
+A companion has `(40 + 10 × level) × (1 + level² / 30)` max HP and `6 + 2 × level` max MP, and it carries 3 attribute points per level. A level-up fully restores HP and MP (if the companion is standing) and clears its streak of falls.
 
 ### Attacks
 
@@ -279,9 +279,9 @@ Counters land right after a foe is hit, if it survives. Some foes have them, and
 
 Rats bite. Beetles, slugs and toadstools swipe. Centipedes, bats and skeletons maul. Spiders and serpents bite and bite back. Beasts and chests savage. Imps bite or swipe. Ghosts and slimes sweep. Giants slam. Dragons breathe. Bosses and some dragons combine these.
 
-### Knockouts
+### Knockouts and falls
 
-A knockout costs XP: 10% of the current level's requirement, plus 5% for each repeat, up to 30%. It never takes a companion below the start of their level. The repeat count clears at the next level-up.
+A knockout costs nothing by itself. When the whole party falls, each companion in it loses XP: 10% of the current level's requirement, plus 5% for each repeat, up to 30%. It never takes a companion below the start of their level. The repeat count clears at the next level-up.
 
 ### The Angel
 

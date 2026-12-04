@@ -146,7 +146,8 @@ export function gainXp(u, amount) {
   }
   return ups;
 }
-// Knockout costs a slice of the current level's XP, growing with repeats, never below the level's start.
+// A fall costs each companion a slice of the current level's XP, growing with repeats, never below the
+// level's start. A knockout alone costs nothing: only the whole party falling does.
 export function koPenalty(u) {
   u.koCount = (u.koCount || 0) + 1;
   const k = TUNE.ko,
@@ -157,26 +158,30 @@ export function koPenalty(u) {
   return loss;
 }
 export function applyDamage(s, u, dmg) {
-  if (isKO(u)) return { ko: false, loss: 0 };
+  if (isKO(u)) return { ko: false };
   u.hp = Math.max(0, u.hp - dmg);
-  if (u.hp > 0) return { ko: false, loss: 0 };
-  const loss = koPenalty(u);
+  if (u.hp > 0) return { ko: false };
   u.statuses = [];
-  addLog(s, `${u.name} is knocked out${loss ? ` and loses ${loss} XP` : ""}.`);
+  addLog(s, `${u.name} is knocked out.`);
   if (s.session) s.session.kos.push(u.name);
-  return { ko: true, loss };
+  return { ko: true };
 }
-// The whole party fell. Each knockout already cost its XP. The foe keeps its wounds and the credit
-// earned against it, because the deeds that dealt them were real. The Angel stays, with the turns she
-// has left. The party stays down until the battle closes, and then wakes at camp (wakeAtCamp).
+// The whole party fell. Each companion in it loses some XP now (koPenalty); returns who lost what.
+// The foe keeps its wounds and the credit earned against it, because the deeds that dealt them were
+// real. The Angel stays, with the turns she has left. The party stays down until the battle closes,
+// and then wakes at camp (wakeAtCamp).
 export function gameOver(s) {
   const e = s.enemy;
   e.insight = null;
   e.charmed = null;
   Object.assign(s.angel, { deeds: 0, dealt: 0 });
+  const lost = partyUnits(s).map((u) => ({ id: u.id, name: u.name, xp: koPenalty(u) }));
+  const paid = lost.filter((l) => l.xp);
   addLog(s, `The party falls, and wakes at camp with 1 HP each. ${enemyName(e)} keeps its wounds.`);
-  if (s.session) s.session.gameOver = true;
+  if (paid.length) addLog(s, `The fall costs XP: ${paid.map((l) => `${l.name} −${l.xp}`).join(", ")}.`);
+  if (s.session) Object.assign(s.session, { gameOver: true, lost });
   else wakeAtCamp(s);
+  return lost;
 }
 // After a fall: everyone in the party wakes at camp with 1 HP and no ailments.
 export function wakeAtCamp(s) {
@@ -351,7 +356,7 @@ export function strike(s, u, move, rng, insight) {
   if (angelHere(s, "alecta")) shave(1 - TUNE.angel.alecta.unnerved);
   const r = applyDamage(s, u, dmg);
   if (s.session) s.session.dmgTaken += dmg;
-  return { id: u.id, name: u.name, move: move.name, hits, dmg, ko: r.ko, loss: r.loss, guarded };
+  return { id: u.id, name: u.name, move: move.name, hits, dmg, ko: r.ko, guarded };
 }
 // The foe hits back right after taking a hit (only if it survived).
 export function enemyCounter(s, actor, rng) {
@@ -398,10 +403,10 @@ export function closeTurn(s) {
   const ticks = tickStatuses(s);
   const over = isWiped(s);
   const regen = over ? [] : angelTurn(s);
-  if (over) gameOver(s);
+  const lost = over ? gameOver(s) : [];
   s.turn++;
   if (s.session) s.session.turns++;
-  return { ticks, over, regen };
+  return { ticks, over, regen, lost };
 }
 // The foe takes its turn, then the turn closes.
 export function endTurn(s, rng = Math.random) {
@@ -423,8 +428,8 @@ export function endTurn(s, rng = Math.random) {
     const at = top ? s.log.indexOf(top) : s.log.length;
     if (at > 1) s.log.splice(at - 1, 0, s.log.shift());
   }
-  const { ticks, over, regen } = closeTurn(s);
-  s.lastTurn = { turn, foe, events, ticks, regen, charmed, gameOver: over, dismissed: false };
+  const { ticks, over, regen, lost } = closeTurn(s);
+  s.lastTurn = { turn, foe, events, ticks, regen, charmed, gameOver: over, lost, dismissed: false };
   return s.lastTurn;
 }
 
@@ -1090,6 +1095,7 @@ export function startSession(s) {
     dmg: 0,
     dmgTaken: 0,
     kos: [],
+    lost: [],
     turns: 0,
     vices: [],
     dropped: 0,
@@ -1119,6 +1125,7 @@ export function finishSession(s) {
     .map((h) => {
       const a = ss.snap[h.id] || { lv: 1, m: 1, sp: 1, fl: 1 };
       const g = pay && pay.gains.find((x) => x.id === h.id);
+      const l = (ss.lost || []).find((x) => x.id === h.id);
       return {
         id: h.id,
         name: h.name,
@@ -1133,6 +1140,7 @@ export function finishSession(s) {
         fl0: a.fl,
         fl1: fleeLvOf(h).level,
         ko: isKO(h),
+        lost: l ? l.xp : 0,
       };
     });
   return {

@@ -105,6 +105,11 @@ Asked for by the owner after playing 2.0.0: nothing in the game said what Force 
 - **The Spellbook** says what each school does, in words.
 - The numbers come from one table in `rules.js` (`SPELL_FX`) that the casting reads too, so what is shown is what is cast. No balance changed.
 
+Asked for by the owner while trying it:
+
+- **The battle log has every change to HP:** spell damage, who took what from the foe's attack, poison, heals from Mend, Purge and Lunaria, and the full HP of a new level. Hits come before the counters and knockouts they cause.
+- **Only a fall costs XP.** A knockout alone costs nothing, so a win or an escape loses no XP. When the whole party falls, each companion in it loses the XP a knockout used to cost (`koPenalty`, from `gameOver`). This replaces phase 9's "each knockout still costs its XP".
+
 ## Rejected
 
 ### Phase 5: Roster simple/detailed mode

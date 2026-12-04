@@ -228,7 +228,7 @@ export function turnCard(s) {
   if (!t || t.dismissed) return "";
   const rows = t.events.map(
     (e) =>
-      `<li><b>${esc(e.name)}</b> took ${e.dmg} from ${esc(e.move)}${e.hits > 1 ? ` ×${e.hits}` : ""}${e.guarded ? " (guarded)" : ""}${e.ko ? ` and was <b class="ko-t">knocked out</b>${e.loss ? `, losing ${e.loss} XP` : ""}` : ""}.</li>`,
+      `<li><b>${esc(e.name)}</b> took ${e.dmg} from ${esc(e.move)}${e.hits > 1 ? ` ×${e.hits}` : ""}${e.guarded ? " (guarded)" : ""}${e.ko ? ` and was <b class="ko-t">knocked out</b>` : ""}.</li>`,
   );
   t.ticks.forEach((k) =>
     rows.push(
@@ -237,8 +237,12 @@ export function turnCard(s) {
   );
   if (t.charmed) rows.unshift("<li>The foe was charmed and lost its turn.</li>");
   if (!rows.length) rows.push("<li>No one in the party could be reached.</li>");
-  if (t.gameOver)
-    rows.push("<li><b>The party fell.</b> It woke at camp with 1 HP each, and the foe keeps its wounds.</li>");
+  if (t.gameOver) {
+    const paid = (t.lost || []).filter((l) => l.xp);
+    rows.push(
+      `<li><b>The party fell.</b> It woke at camp with 1 HP each, and the foe keeps its wounds.${paid.length ? ` The fall cost XP: ${paid.map((l) => `${esc(l.name)} −${l.xp}`).join(", ")}.` : ""}</li>`,
+    );
+  }
   return `<section class="win report" aria-label="Last turn">
     <h2 class="sect">Last turn <span>Turn ${t.turn}</span></h2>
     <p>${esc(t.foe)} answered the party's turn.</p>
@@ -765,7 +769,7 @@ export function rewardsView() {
         <h1 class="r-title ${r.gameOver ? "over" : ""}">${title}</h1>
         <p class="r-sub">${esc(status)}</p>
       </div>
-      ${r.gameOver ? `<div class="r-banner bad"><b>The party fell</b>You woke at camp with 1 HP each.</div>` : ""}
+      ${r.gameOver ? `<div class="r-banner bad"><b>The party fell</b>You woke at camp with 1 HP each${r.members.some((c) => c.lost) ? ", and each companion lost some XP" : ""}.</div>` : ""}
       ${r.dropped ? `<div class="r-banner bad"><b>Coins scattered</b>A failed escape dropped ${r.dropped} gold.</div>` : ""}
       ${r.title1 !== r.title0 ? `<div class="r-banner"><b>New title</b>${esc(state.hero.name)} is now known as “${esc(r.title1)}”.</div>` : ""}
       ${r.hero1 !== r.hero0 ? `<div class="r-banner ${r.hero1 < r.hero0 ? "bad" : ""}"><b>Hero level ${r.hero1 > r.hero0 ? "up" : "down"}</b>The hero is now level ${r.hero1}.</div>` : ""}
@@ -799,7 +803,7 @@ export function rewardsView() {
             return `<li style="--c:${a.color}">
           <canvas class="px ${c.ko ? "is-ko" : ""}" data-sprite="comp:${c.id}" data-s="2"></canvas>
           <div><div>${esc(c.name)}</div><div class="meta">${a.cls} · LV ${c.lv1}${c.ko ? " · knocked out" : ""} ${ups.join("")}</div></div>
-          <span class="num">${c.xp ? "+" + c.xp + " XP" : "—"}</span>
+          <span class="num">${c.xp ? "+" + c.xp + " XP" : c.lost ? "−" + c.lost + " XP" : "—"}</span>
         </li>`;
           })
           .join("")}</ul>

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ENEMIES, SCHOOLS, TIERS, TUNE } from "./data.js";
 import {
   addHabit,
+  attemptFlee,
+  applyDamage,
   addTask,
   addVice,
   angelFill,
@@ -394,6 +396,47 @@ describe("the Angel's place", () => {
     }
     expect(visits).toBeGreaterThanOrEqual(7);
     expect(visits).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("XP lost to knockouts", () => {
+  const party = () => {
+    const s = seed();
+    const a = addHabit(s, { name: "Pilates", attr: "body" });
+    const b = addHabit(s, { name: "Sleep", attr: "vitality" });
+    joinParty(s, a.id);
+    joinParty(s, b.id);
+    for (const u of [a, b]) u.xp = 15; // most of the way to LV 2
+    startSession(s);
+    return { s, a, b };
+  };
+
+  it("is nothing for a knockout alone", () => {
+    const { s, a } = party();
+    applyDamage(s, a, a.hp);
+    expect(a.hp).toBe(0);
+    expect(a.xp).toBe(15);
+    expect(s.log[0].text).toBe("Pilates is knocked out.");
+  });
+
+  it("is taken from everyone when the whole party falls", () => {
+    const { s, a, b } = party();
+    applyDamage(s, a, a.hp);
+    applyDamage(s, b, b.hp);
+    const lost = gameOver(s);
+    expect(a.xp).toBeLessThan(15);
+    expect(b.xp).toBeLessThan(15);
+    expect(lost.map((l) => l.xp)).toEqual([15 - a.xp, 15 - b.xp]);
+    expect(s.log[0].text).toBe(`The fall costs XP: Pilates −${15 - a.xp}, Sleep −${15 - b.xp}.`);
+    expect(finishSession(s).members.map((m) => m.lost)).toEqual([15 - a.xp, 15 - b.xp]);
+  });
+
+  it("is nothing when the rest of the party escapes", () => {
+    const { s, a } = party();
+    applyDamage(s, a, a.hp);
+    expect(attemptFlee(s, () => 0).ok).toBe(true);
+    finishSession(s);
+    expect(a.xp).toBe(15);
   });
 });
 

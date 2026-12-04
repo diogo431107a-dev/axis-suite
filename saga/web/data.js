@@ -47,7 +47,7 @@ export const TUNE = {
   reward: { xp: 60, growth: 2.05, perIndex: 0.15, perStar: 0.5, gold: 15 }, // paid only on victory
   share: { floor: 0.15, firstHit: 0.1, lastHit: 0.15 }, // floor split evenly; first/last hit bonus as share of foe max HP
   innPerTier: 15, // inn price × tier of the region the party is in
-  ko: { first: 0.1, step: 0.05, cap: 0.3 }, // XP lost on knockout, as a share of the level's requirement
+  ko: { first: 0.1, step: 0.05, cap: 0.3 }, // XP each companion loses when the whole party falls, as a share of the level's requirement
   status: { poison: 0.08, burn: 0.05, blindMiss: 0.5, wholeParty: 1 / 3 },
   vice: { cost: 10, drain: 2, growth: 1.25, window: 7 }, // price × growth for each tithe paid in the last `window` days
   history: { days: 366, log: 200 }, // days of dated history each companion and vice keeps; lines in the chronicle
