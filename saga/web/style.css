@@ -1886,9 +1886,62 @@ input[type="range"] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .angel-arrival {
+  .angel-arrival,
+  .inn-scene {
     animation: none;
   }
+}
+
+/* ---------- the inn: the room, and the innkeeper's word under it ---------- */
+.inn-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 5, 14, 0.94);
+  animation: angel-in 0.4s ease-out;
+  overflow-y: auto;
+}
+.inn-frame {
+  width: min(100%, 860px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.inn-frame canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 3px solid var(--edge);
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+.inn-say p {
+  margin: 0 0 12px;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.inn-say p.inn-night {
+  margin: 0;
+  color: var(--muted);
+  font-style: italic;
+}
+.inn-who {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--display);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.inn-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 @media (max-width: 480px) {
   .angel-place > span {

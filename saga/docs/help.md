@@ -10,7 +10,9 @@ The text of the help behind the **?** at the top of every screen (`helpHtml` in 
 
 **Do it, then strike.** When you've done a habit in real life, go to battle and attack with its companion. Every blow is a real repetition, and only you know if it was honest.
 
-**Tasks are spells.** Write one-off tasks in the Spellbook. When you finish one, a companion of its school casts it in battle.
+**Decide what one blow is.** Write it in each companion's Note, before you need it. [Counting a deed](honor.md) has advice.
+
+**Tasks are spells.** Write one-off tasks in the Spellbook. When you finish one, a companion of its school casts it in battle. A habit just done can be cast as a spell too, instead of a blow.
 
 **Pay your tithes.** Name your vices on the Roster. When one gets the better of you, pay the tithe. It will cost you.
 

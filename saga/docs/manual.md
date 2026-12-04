@@ -10,7 +10,7 @@ The game itself explains very little, on purpose. [The philosophy](philosophy.md
 
 Your habits become companions and your one-off tasks become spells. When you do a habit in real life, its companion attacks. When you finish a task, a companion casts it. The road of foes only moves forward when you do.
 
-Nothing checks that you really did it. The game runs on trust, and cheating costs you the only thing it offers.
+Nothing checks that you really did it. The game runs on trust, and cheating costs you the only thing it offers. [Counting a deed](honor.md) has advice on deciding what one blow is for each habit.
 
 ### The eight attributes
 
@@ -106,7 +106,7 @@ Choose your five according to what you are working on now, not what you wish you
 Each companion gets one action per turn:
 
 - **Attack** when you've just done its habit.
-- **Spell** when you've just finished one of its school's tasks. It costs MP and takes the task off the list.
+- **Spell** when you've just finished one of its school's tasks. It costs MP and takes the task off the list. A habit you've just done can also be cast as its school's spell instead of an attack. It costs MP and counts the habit as done.
 - **Item** to use something from the bag on a party member.
 - **Guard** to take half damage until the turn ends.
 
@@ -120,7 +120,7 @@ Once a battle starts, the only ways out are winning or running.
 
 - **Victory** pays XP, gold and fame, and moves the road on to the next foe. Sometimes the foe leaves a chest of things from the shop, and a boss always does.
 - **Knocked out:** a companion at 0 HP can't act and loses some XP. Only a Phoenix Feather brings them back.
-- **The party falls:** when everyone is down, they all wake at camp with 1 HP. The foe stands whole again. You lose no gold.
+- **The party falls:** when everyone is down, they all wake at camp with 1 HP. Each knockout has already cost its XP. The foe keeps its wounds, and you lose no gold.
 - **Running** may fail. If it does, the party loses its turn and may drop some gold. A foe you escape keeps its wounds until you come back.
 
 ### The Angel's place
@@ -134,6 +134,8 @@ A gold bar fills slowly as you do your deeds. When it is full, she arrives and s
 Tasks are one-off things to do. Each belongs to a school, and only a companion of that school can cast it. A cast is how you record the task as done. It pays nothing directly, but the companion's spell level grows with every cast.
 
 If you have a task and no companion of its school, you'll need to recruit one or wait. That limit is deliberate.
+
+A companion with no task of its school can still cast. When you've just done its habit, choose **Spell** and then the habit itself, at the top of the list. The deed becomes the spell instead of a blow: it costs MP, counts the habit like an attack, and trains both mastery and the spell.
 
 ### Vices
 
@@ -149,14 +151,14 @@ You choose how much each vice costs when you name it, and that price can't be ch
 | --------------------- | ----- | ------------------------------------------------- |
 | Health Potion         | 30    | Restores 40% of max HP to a member still standing |
 | Ether                 | 25    | Restores 15 MP to a member still standing         |
-| Phoenix Feather       | 90    | Revives a knocked-out member with 1 HP            |
+| Phoenix Feather       | 72    | Revives a knocked-out member with 1 HP            |
 | Elite Phoenix Feather | 220   | Revives a knocked-out member with 25% of max HP   |
 | Antidote              | 20    | Cures Poison                                      |
 | Remedy                | 60    | Cures every ailment                               |
 
 In battle, using an item takes a companion's action. At camp it's free.
 
-The **inn** restores every standing companion's HP and MP and cures their ailments. It never revives anyone. Its price follows the region you're in, so travelling back to an easier region is a cheap way to recover.
+The **inn**, behind the Inn button at camp, restores every standing companion's HP and MP and cures their ailments. The innkeeper names the price, and it follows the region you're in, so travelling back to an easier region is a cheap way to recover. The inn never revives anyone.
 
 ### Travel
 
@@ -183,7 +185,7 @@ After the Elder Dragon, the road starts again, one star stronger.
 
 ## Part 2: Behind the scenes
 
-**Spoilers.** The game means you to discover this by playing. These are the numbers in version 1.1.0, and they will change.
+**Spoilers.** The game means you to discover this by playing. These are today's numbers, and they will change. `tools/balance.js` plays a party up the road with them and prints how each tier goes.
 
 ### Levels
 
@@ -197,17 +199,26 @@ Every progression needs `base × level^1.8` to reach the next level.
 | Flee skill      | Escapes led      | 4    | 4, 14, 29, 49, 72            |
 | Hero level      | Attribute points | 10   | 10, 35, 72, 121, 181         |
 
-A companion has `40 + 10 × level` max HP and `6 + 2 × level` max MP, and it carries 3 attribute points per level. A level-up fully restores HP and MP (if the companion is standing) and clears its knockout streak.
+A companion has `(40 + 10 × level) × (1 + level² / 30)` max HP and `6 + 2 × level` max MP, and it carries 3 attribute points per level. A level-up fully restores HP and MP (if the companion is standing) and clears its knockout streak.
 
 ### Attacks
 
-`damage = (8 + 4 × level + points) × 1.06^(mastery − 1)`
+`power = (8 + 7 × level) × (1 + level² / 40) × 1.06^(mastery − 1)`
 
-Points are the companion's own, 3 per level, so at mastery 1 a level 1 companion hits for 15 and a level 5 for 43. The result varies by ±10%. There is a 10% chance of a critical hit (×1.5). Shock halves the damage. Blind gives a 50% chance of missing, and the habit still counts. Nothing else causes a miss.
+The square of the level is small at first and large later, as in the Final Fantasy games, so a companion kept for long grows unlike a new one. At mastery 1:
+
+| Level  | 1   | 2   | 3   | 5   | 8   | 10  | 15   | 20   |
+| ------ | --- | --- | --- | --- | --- | --- | ---- | ---- |
+| Power  | 15  | 24  | 36  | 70  | 166 | 273 | 749  | 1628 |
+| Max HP | 52  | 68  | 91  | 165 | 376 | 607 | 1615 | 3440 |
+
+The result varies by ±10%. There is a 10% chance of a critical hit (×1.5). Shock halves the damage. Blind gives a 50% chance of missing, and the habit still counts. Blind comes only from a tithe the purse couldn't pay, so nothing else causes a miss: a deed never misses by bad luck.
+
+Then the foe's **defense** turns aside a share of the blow, by its kind: none for rats, slugs, spiders, bats, imps, ghosts and slimes, 5% for centipedes, beasts and toadstools, 10% for serpents, 15% for beetles and skeletons, 20% for chests, 25% for giants and 30% for dragons, and 5% more for a boss. It is never more than 40%, so a blow always lands for most of its power. Defense applies to Force, Finish and Lunaria's extra blow too.
 
 ### Spells
 
-A spell costs `3 + spell level` MP. Its strength grows with `f = 1 − 0.85^spell level`.
+A spell costs `3 + spell level` MP, whether it is cast from a task or from a habit just done. Its strength grows with `f = 1 − 0.85^spell level`.
 
 | School  | Effect                                                | Level 1 | Level 3 | Level 5 | Level 10 |
 | ------- | ----------------------------------------------------- | ------- | ------- | ------- | -------- |
@@ -232,20 +243,20 @@ XP is shared when a foe falls, and only among party members still standing and n
 - A charmed foe's lost turn.
 - A bonus for the first hit (10% of the foe's max HP) and the last hit (15%).
 
-Engagement against a foe carries over if you flee and come back, and it is lost when the whole party falls. Attacking and casting pay no XP in themselves. They train mastery and spell level.
+Engagement against a foe carries over if you flee and come back, and when the whole party falls. Attacking and casting pay no XP in themselves. They train mastery and spell level.
 
 ### Foes
 
 | Tier | HP (first to boss) | XP (first to boss) | Gold | Fame | Damage unit |
 | ---- | ------------------ | ------------------ | ---- | ---- | ----------- |
 | I    | 140–245            | 60–105             | 15   | 1    | 18          |
-| II   | 245–430            | 114–200            | 30   | 2    | 26          |
-| III  | 430–750            | 217–379            | 45   | 3    | 38          |
-| IV   | 750–1315           | 412–720            | 60   | 4    | 55          |
-| V    | 1315–2300          | 782–1368           | 75   | 5    | 80          |
-| VI   | 2300–4020          | 1486–2600          | 90   | 6    | 115         |
-| VII  | 4020–7035          | 2823–4940          | 105  | 7    | 167         |
-| VIII | 7035–12315         | 5363–9386          | 120  | 8    | 243         |
+| II   | 255–445            | 123–215            | 30   | 2    | 26          |
+| III  | 465–810            | 252–441            | 45   | 3    | 36          |
+| IV   | 845–1475           | 517–905            | 60   | 4    | 52          |
+| V    | 1535–2690          | 1060–1854          | 75   | 5    | 73          |
+| VI   | 2795–4890          | 2172–3802          | 90   | 6    | 104         |
+| VII  | 5090–8905          | 4453–7793          | 105  | 7    | 148         |
+| VIII | 9260–16205         | 9129–15976         | 120  | 8    | 210         |
 
 A foe's move multiplies the damage unit by its size (small ×0.6, medium ×1, large ×1.6, heavy ×2.2) and varies by ±20%. Each star on the road adds 50% to a foe's HP, damage and XP. Each star also adds one more full share of gold and fame.
 
@@ -274,7 +285,7 @@ A knockout costs XP: 10% of the current level's requirement, plus 5% for each re
 
 The bar holds 100. A turn with at least one deed (an attack or a spell) adds `2 + 0.5 per deed`, plus up to 1 for the share of the foe's HP dealt that turn. A turn with no deed adds nothing. That makes about 33 turns with one or two companions acting, and about 22 with a full party.
 
-She stays for 6 turns, and they carry over between battles. The bar doesn't fill while she is there. If the party falls, she leaves.
+She stays for 6 turns, and they carry over between battles, even when the party falls. The bar doesn't fill while she is there.
 
 - **Lunaria:** after any action (attack, spell, item or guard), the companion strikes again at half power. This records nothing, raises no mastery and draws no counter. It can win the battle. The party takes 25% less damage and recovers 10% of max HP and MP at the end of each turn.
 - **Alecta:** the foe takes 30% more damage and deals 20% less. The chance of a critical attack rises from 10% to 40%.

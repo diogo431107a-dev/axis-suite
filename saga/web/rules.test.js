@@ -7,14 +7,19 @@ import {
   angelFill,
   angelHere,
   attack,
+  DEED,
   attackPower,
+  blowAgainst,
+  buyItem,
   castSpell,
   chooseAngel,
   closeTurn,
   countSince,
   dayKey,
   defeatEnemy,
+  defenseOf,
   endTurn,
+  finishSession,
   gameOver,
   historyDays,
   isWiped,
@@ -28,6 +33,7 @@ import {
   removeVice,
   seed,
   spawnEnemy,
+  startSession,
   setHabitNote,
   sheetAttr,
   strike,
@@ -274,14 +280,15 @@ describe("the Angel's place", () => {
     expect(s.angel.bar).toBe(0);
   });
 
-  it("leaves when the party falls", () => {
+  it("stays when the party falls, with the turns she has left", () => {
     const { s, units } = party();
     arrive(s, "lunaria");
     s.angel.arriving = true;
+    s.angel.bar = 0;
     units[0].hp = 0;
     expect(isWiped(s)).toBe(true);
     gameOver(s);
-    expect(s.angel).toMatchObject({ left: 0, arriving: false });
+    expect(s.angel).toMatchObject({ who: "lunaria", left: TUNE.angel.turns, arriving: true });
   });
 
   it("gives Lunaria's extra attack damage only: one check-in and one deed", () => {
@@ -383,5 +390,132 @@ describe("the Angel's place", () => {
     }
     expect(visits).toBeGreaterThanOrEqual(7);
     expect(visits).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("the party falls", () => {
+  const fallen = () => {
+    const s = seed();
+    const a = addHabit(s, { name: "Pilates", attr: "body" });
+    const b = addHabit(s, { name: "Sleep", attr: "vitality" });
+    joinParty(s, a.id);
+    joinParty(s, b.id);
+    startSession(s);
+    s.enemy.hp = 50;
+    s.enemy.eng = { [a.id]: 40 };
+    s.enemy.firstHit = a.id;
+    a.hp = 0;
+    b.hp = 0;
+    b.statuses = [{ id: "poison", left: null }];
+    gameOver(s);
+    return { s, a, b };
+  };
+
+  it("leaves the foe its wounds and the credit earned against it", () => {
+    const { s, a } = fallen();
+    expect(s.enemy.hp).toBe(50);
+    expect(s.enemy.eng).toEqual({ [a.id]: 40 });
+    expect(s.enemy.firstHit).toBe(a.id);
+  });
+
+  it("keeps the party down until the battle closes, then wakes it at camp with 1 HP", () => {
+    const { s, a, b } = fallen();
+    expect(isWiped(s)).toBe(true);
+    const report = finishSession(s);
+    expect(report.gameOver).toBe(true);
+    expect([a.hp, b.hp]).toEqual([1, 1]);
+    expect(b.statuses).toEqual([]);
+  });
+
+  it("wakes the party at once outside a battle", () => {
+    const s = seed();
+    const a = addHabit(s, { name: "Pilates", attr: "body" });
+    joinParty(s, a.id);
+    a.hp = 0;
+    gameOver(s);
+    expect(a.hp).toBe(1);
+  });
+});
+
+describe("a deed as a spell", () => {
+  const ready = (attr = "vitality") => {
+    const s = seed();
+    const u = addHabit(s, { name: "Sleep", attr });
+    joinParty(s, u.id);
+    return { s, u };
+  };
+
+  it("needs no task, costs MP and counts the habit and the cast", () => {
+    const { s, u } = ready();
+    u.hp = 10;
+    const now = new Date(2026, 11, 4, 9).getTime();
+    const mp = u.mp;
+    const res = castSpell(s, u.id, DEED, () => 0.5, now);
+    expect(res).toBeTruthy();
+    expect(u.mp).toBeLessThan(mp);
+    expect(u.checkins).toBe(1);
+    expect(u.casts).toBe(1);
+    expect(u.days).toEqual({ [dayKey(now)]: 1 });
+    expect(u.hp).toBeGreaterThan(10);
+    expect(s.angel.deeds).toBe(1);
+  });
+
+  it("can't be cast twice in a turn, or without the MP", () => {
+    const { s, u } = ready();
+    expect(castSpell(s, u.id, DEED)).toBeTruthy();
+    expect(castSpell(s, u.id, DEED)).toBeNull();
+    endTurn(s, () => 0.5);
+    u.hp = maxHpOf(u);
+    u.mp = 0;
+    expect(castSpell(s, u.id, DEED)).toBeNull();
+  });
+
+  it("leaves a task cast as it was: the task is done and the habit is not counted", () => {
+    const { s, u } = ready("body");
+    const t = addTask(s, { name: "Move the sofa", school: "force" });
+    castSpell(s, u.id, t.id, () => 0.5);
+    expect(t.done).toBe(true);
+    expect(u.checkins).toBe(0);
+    expect(u.casts).toBe(1);
+  });
+});
+
+describe("a blow against a foe's defense", () => {
+  it("always lands for at least 60% of its power", () => {
+    const worst = Math.max(...ENEMIES.map(defenseOf));
+    expect(worst).toBeLessThanOrEqual(0.4);
+    expect(defenseOf(ENEMIES.find((e) => e.key === "elder-dragon"))).toBeGreaterThan(0);
+    expect(defenseOf(ENEMIES.find((e) => e.key === "cellar-rat"))).toBe(0);
+  });
+
+  it("takes the foe's defense off the damage dealt", () => {
+    const s = seed();
+    const u = addHabit(s, { name: "Pilates", attr: "body" });
+    joinParty(s, u.id);
+    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === "frost-giant"));
+    s.enemy.hp = s.enemy.maxHp = 1e6;
+    const def = defenseOf(ENEMIES.find((e) => e.key === "frost-giant"));
+    const res = attack(s, u.id, () => 0.5);
+    expect(res.dmg).toBe(Math.round(Math.round(attackPower(u)) * (1 - def)));
+    expect(blowAgainst(u, s.enemy)).toBeCloseTo(attackPower(u) * (1 - def));
+  });
+
+  it("grows faster than the level: level 10 hits far more than ten times level 1", () => {
+    const s = seed();
+    const u = addHabit(s, { name: "Pilates", attr: "body" });
+    const p1 = attackPower(u);
+    u.xp = 1e4;
+    expect(attackPower(u) / p1).toBeGreaterThan(10);
+  });
+});
+
+describe("the shop", () => {
+  it("sells a Phoenix Feather for 72 gold", () => {
+    const s = seed();
+    s.hero.gold = 72;
+    const n = s.bag.feather;
+    expect(buyItem(s, "feather")).toBe(true);
+    expect(s.bag.feather).toBe(n + 1);
+    expect(s.hero.gold).toBe(0);
   });
 });

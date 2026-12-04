@@ -3,7 +3,7 @@ import {
   actedThisTurn,
   angelHere,
   attack,
-  attackPower,
+  blowAgainst,
   attemptFlee,
   canAct,
   castSpell,
@@ -19,7 +19,6 @@ import {
   maxMpOf,
   memberGuard,
   memberItem,
-  openTasks,
   returnToFront,
   schoolOf,
   spellLvOf,
@@ -284,7 +283,7 @@ export function rowStatus(s, u) {
   if (isKO(u)) return "knocked out";
   if (hasStatus(u, "freeze")) return "frozen this turn";
   if (actedThisTurn(s, u)) return u.guardTurn === s.turn ? "guarding" : "acted this turn";
-  return `ready · about ${Math.round(attackPower(u))} damage`;
+  return `ready · about ${Math.round(blowAgainst(u, s.enemy))} damage`;
 }
 export function updateCmd() {
   const list = document.getElementById("cmd-list");
@@ -297,15 +296,14 @@ export function updateCmd() {
           a = ATTR[u.attr],
           ko = isKO(u);
         const off = !canAct(s, u) || BT.busy;
-        const sc = schoolOf(u),
-          canSpell = openTasks(s, sc).length > 0;
+        const sc = schoolOf(u);
         return `<div class="cmd-row ${ko ? "is-ko" : ""} ${!canAct(s, u) ? "is-off" : ""}" style="--c:${a.color}">
       <canvas class="px" data-sprite="comp:${u.id}" data-s="2"></canvas>
       <span><span class="cmd-name">${esc(u.name)}</span><span class="cmd-meta">${a.icon} ${a.cls} · LV ${lvOf(u).level} · ${rowStatus(s, u)}</span>
         <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${statusChips(u)}</span>
       <span class="row-cmds">
         <button class="btn small primary" data-action="act" data-id="${id}" title="A deed done" ${off ? "disabled" : ""}>Attack${off ? "" : ` ${i + 1}`}</button>
-        <button class="btn small magic" data-action="openSpells" data-user="${id}" title="${SCHOOLS[sc].name} LV ${spellLvOf(u).level}" ${off || !canSpell ? "disabled" : ""}>Spell</button>
+        <button class="btn small magic" data-action="openSpells" data-user="${id}" title="${SCHOOLS[sc].name} LV ${spellLvOf(u).level}" ${off ? "disabled" : ""}>Spell</button>
         <button class="btn small" data-action="openItems" data-user="${id}" ${off || !bagCount(s) ? "disabled" : ""}>Item</button>
         <button class="btn small" data-action="guard" data-id="${id}" ${off ? "disabled" : ""}>Guard</button>
       </span>
@@ -392,7 +390,7 @@ export async function playFoeTurn(rep) {
 export async function finishGameOver() {
   BT.allDown = true;
   play("gameOver");
-  await showBanner("<b>The party falls</b>…and wakes at camp. The foe stands whole.", 2200);
+  await showBanner("<b>The party falls</b>…and wakes at camp. The foe keeps its wounds.", 2200);
   BT.allDown = false;
   state.lastRewards = finishSession(state);
   go(state.lastRewards ? "rewards" : "camp");
@@ -592,6 +590,10 @@ export async function doCast(id, taskId) {
   if (res.levelUp) {
     play("levelUp");
     addFloater(`${SCHOOLS[res.school].name.toUpperCase()} LV ${res.level + 1}`, p[0], p[1] - 56, "#ffd23f", false);
+  }
+  if (res.masteryUp) {
+    if (!res.levelUp) play("levelUp", 120);
+    addFloater("MASTERY UP", p[0], p[1] - (res.levelUp ? 64 : 56), "#ffd23f", false);
   }
   updateBattleLog();
   updateCmd();

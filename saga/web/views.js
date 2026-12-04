@@ -1,6 +1,7 @@
 import { BT, startScene, stopScene, updateBattleLog, updateCmd } from "./battle.js";
 import { ANGELS, ATTR, ATTRS, AVATARS, ENEMIES, ENEMY_BY_KEY, ITEMS, SCHOOLS, STATUSES, TIERS, TUNE } from "./data.js";
 import {
+  DEED,
   actedThisTurn,
   atFront,
   canAct,
@@ -15,8 +16,6 @@ import {
   hasStatus,
   heroInfo,
   historyDays,
-  innCost,
-  innNeeded,
   isKO,
   itemCount,
   lvOf,
@@ -191,7 +190,7 @@ export function turnCard(s) {
   if (t.charmed) rows.unshift("<li>The foe was charmed and lost its turn.</li>");
   if (!rows.length) rows.push("<li>No one in the party could be reached.</li>");
   if (t.gameOver)
-    rows.push("<li><b>The party fell.</b> It woke at camp with 1 HP each, and the foe stands whole.</li>");
+    rows.push("<li><b>The party fell.</b> It woke at camp with 1 HP each, and the foe keeps its wounds.</li>");
   return `<section class="win report" aria-label="Last turn">
     <h2 class="sect">Last turn <span>Turn ${t.turn}</span></h2>
     <p>${esc(t.foe)} answered the party's turn.</p>
@@ -273,7 +272,6 @@ export function campView() {
         const f = frontPreview(s);
         return `<p class="front-note">You travelled back. ${esc(enemyName(f))} waits at the front with ${f.hp} / ${f.maxHp} HP.</p>`;
       })();
-  const cost = innCost(s);
   return `<main class="camp">
     <div class="camp-col">${heroSheet(s)}</div>
     <div class="camp-col">
@@ -295,6 +293,7 @@ export function campView() {
                   : '<button class="btn primary" data-action="firstHabit">Call your first companion</button>'
               }
               <button class="btn small" data-action="openTravel">Travel</button>
+              <button class="btn small" data-action="inn">Inn</button>
             </div>
             <span class="ready-note">${readyText}</span>
           </div>
@@ -311,13 +310,6 @@ export function campView() {
             <button class="btn small" data-action="openItems" ${bagCount(s) ? "" : "disabled"}>Use item</button>
             <button class="btn small" data-action="nav" data-view="roster">Roster</button>
           </span>
-        </div>
-      </section>
-      <section class="win" aria-label="Inn">
-        <h2 class="sect">Inn <span>${coin} ${cost}</span></h2>
-        <div class="inn-row">
-          <p class="inn-text">A bed, a fire, no questions. The dead stay dead.</p>
-          <button class="btn small primary" data-action="inn" ${s.hero.gold >= cost && innNeeded(s) ? "" : "disabled"}>Rest</button>
         </div>
       </section>
       <section class="win" aria-label="Chronicle">
@@ -711,7 +703,7 @@ export function rewardsView() {
   const e = r.enemy;
   const title = r.gameOver ? "Fallen" : r.kills.length ? "Victory!" : r.fled ? "Escaped" : "Well fought";
   const status = r.gameOver
-    ? `${enemyName(e)} stands whole again. It is still there, and so are you.`
+    ? `${enemyName(e)} still stands at ${e.hp} / ${e.maxHp} HP. It keeps its wounds, and so do you.`
     : r.kills.length
       ? `${ENEMY_BY_KEY[r.kills[0]].name} defeated. Next foe: ${enemyName(e)}.`
       : `${enemyName(e)} still stands at ${e.hp} / ${e.maxHp} HP. Its wounds remain.`;
@@ -1067,7 +1059,12 @@ export function pickerHtml() {
     title = `${u.name}: ${SCHOOLS[sc].name} LV ${L}`;
     sub = `Costs ${cost} MP (${u.mp} left).`;
     const tasks = openTasks(s, sc);
+    const deed = `<button class="pick" style="--c:${ATTR[u.attr].color}" data-action="cast" data-task="${DEED}" ${u.mp < cost ? "disabled" : ""}>
+        <span class="ico" aria-hidden="true">${ATTR[u.attr].icon}</span>
+        <span><span class="pk-name">${esc(u.name)}, just done</span><span class="pk-meta">${u.mp < cost ? "Not enough MP." : `The deed becomes ${SCHOOLS[sc].name} instead of a blow · ${cost} MP`}</span></span>
+        <span class="cmd-key">CAST</span></button>`;
     body =
+      deed +
       tasks
         .map(
           (
@@ -1077,7 +1074,7 @@ export function pickerHtml() {
         <span><span class="pk-name">${esc(t.name)}</span><span class="pk-meta">${u.mp < cost ? "Not enough MP." : `Cast ${SCHOOLS[sc].name} · ${cost} MP`}</span></span>
         <span class="cmd-key">CAST</span></button>`,
         )
-        .join("") || `<p class="modal-sub">No open ${SCHOOLS[sc].name} tasks. Add them in the Spellbook.</p>`;
+        .join("");
   } else if (p.type === "vices") {
     title = "Pay the tithe";
     body =
@@ -1147,7 +1144,8 @@ function helpHtml() {
   return `<div class="help">
     <p><b>Your habits are your companions.</b> Call one from the Roster and choose what it trains.</p>
     <p><b>Do it, then strike.</b> When you've done a habit in real life, go to battle and attack with its companion. Every blow is a real repetition, and only you know if it was honest.</p>
-    <p><b>Tasks are spells.</b> Write one-off tasks in the Spellbook. When you finish one, a companion of its school casts it in battle.</p>
+    <p><b>Decide what one blow is.</b> Write it in each companion's Note, before you need it. <a href="https://github.com/diogo431107a-dev/axis-suite/blob/main/saga/docs/honor.md" target="_blank" rel="noopener">Counting a deed</a> has advice.</p>
+    <p><b>Tasks are spells.</b> Write one-off tasks in the Spellbook. When you finish one, a companion of its school casts it in battle. A habit just done can be cast as a spell too, instead of a blow.</p>
     <p><b>Pay your tithes.</b> Name your vices on the Roster. When one gets the better of you, pay the tithe. It will cost you.</p>
     <p><b>Five walk with you.</b> Choose the five you're working on now. The rest wait on the bench.</p>
     <p><b>Rest at the inn. Visit the shop.</b> Victories pay gold, so spend it.</p>

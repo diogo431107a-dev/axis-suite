@@ -373,6 +373,26 @@ export const GRIDS = {
       "..........oboo",
     ],
   },
+  // The innkeeper: an apron (w) over a work shirt.
+  clerk: {
+    rows: [
+      "....oooo....",
+      "...ohhhho...",
+      "..ohhhhhho..",
+      "..osshhhho..",
+      "..oseshho...",
+      "..osssso....",
+      "...oooo.....",
+      "..oaaaaao...",
+      ".osawwwaso..",
+      ".osawwwaso..",
+      "..owwwwwo...",
+      "..owwwwwo...",
+      "..obo.obo...",
+      "..obo.obo...",
+      ".ooo..ooo...",
+    ],
+  },
   tomb: {
     rows: [
       "..oooooo..",
@@ -435,6 +455,7 @@ export const PROPS = {
   candle: { gx: 1, gy: 4, pal: { w: "#f4ecd8" }, rows: [".f.", "fyf", ".f.", ".w.", ".w.", "owo"] },
   leafstaff: { gx: 2, gy: 5, rows: [".gg.", "gggg", ".gb.", "..b.", "..b.", "..b.", "..b.", "..b.", "..b."] },
   broom: { gx: 1, gy: 2, d: "#c9a35b", rows: [".b.", ".b.", ".b.", ".b.", ".b.", "obo", "ddd", "ddd", "d.d"] },
+  mug: { gx: 0, gy: 2, pal: { w: "#f4ecd8" }, rows: ["owwo.", "oddoo", "oddo.o", "oddoo", "oooo."] },
   mask: {
     gx: 2,
     gy: 6,

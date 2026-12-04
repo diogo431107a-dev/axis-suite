@@ -7,18 +7,44 @@ export const TUNE = {
   curve: { comp: 20, mastery: 2, spell: 3, flee: 4, hero: 10 }, // flee: successful escapes led
   partySize: 5,
   noteMax: 500, // characters in a companion's note
-  hp: [40, 10], // max HP = base + per level
+  hp: { base: 40, perLevel: 10, scale: 30 }, // max HP = (base + perLevel × L) × (1 + L² / scale)
   mp: [6, 2], // max MP = base + per level
   pointsPerLevel: 3, // attribute points a companion carries per level
-  dmg: { base: 8, perLevel: 4, perPoint: 1, mastery: 0.06 }, // attack; mastery compounds +6% per level
+  // Attack power, level-scaled: (base + perLevel × L) × (1 + L² / scale) × (1 + mastery)^(mastery level − 1).
+  // The L² term is small early and large late, so a companion kept for long grows unlike a new one.
+  dmg: { base: 8, perLevel: 7, scale: 40, mastery: 0.06 },
+  // A foe's defense: the share of each blow it turns aside, by family, more for a boss. Never above cap,
+  // so a blow always lands for most of its power.
+  defense: {
+    family: {
+      rat: 0,
+      beetle: 0.15,
+      slug: 0,
+      centipede: 0.05,
+      spider: 0,
+      beast: 0.05,
+      bat: 0,
+      serpent: 0.1,
+      imp: 0,
+      mushroom: 0.05,
+      mimic: 0.2,
+      ghost: 0,
+      skeleton: 0.15,
+      slime: 0,
+      giant: 0.25,
+      dragon: 0.3,
+    },
+    boss: 0.05,
+    cap: 0.4,
+  },
   guardShare: 0.5, // damage a guarding member takes until the turn ends
   spell: { mpBase: 3, decay: 0.85 }, // cost = mpBase + spell level; strength fraction = 1 − decay^level
-  // Tuned by simulation: a party that only attacks sees its first knockout within ~5 fights and falls by ~8;
-  // potions, the Inn, Guard and spells are what carry it into tier 3 and beyond.
-  enemyHp: { base: 140, growth: 1.75, perIndex: 0.15, perStar: 0.5 },
-  enemyDmg: { base: 18, growth: 1.45, perStar: 0.5 },
+  // Tuned by simulation (tools/balance.js): tiers I–III ask about 9–10 deeds a victory with rare knockouts,
+  // tiers V–VII are the hardest stretch, and a party kept long enough grows past the dragons.
+  enemyHp: { base: 140, growth: 1.82, perIndex: 0.15, perStar: 0.5 },
+  enemyDmg: { base: 18, growth: 1.42, perStar: 0.5 },
   size: { small: 0.6, medium: 1, large: 1.6, heavy: 2.2 },
-  reward: { xp: 60, growth: 1.9, perIndex: 0.15, perStar: 0.5, gold: 15 }, // paid only on victory
+  reward: { xp: 60, growth: 2.05, perIndex: 0.15, perStar: 0.5, gold: 15 }, // paid only on victory
   share: { floor: 0.15, firstHit: 0.1, lastHit: 0.15 }, // floor split evenly; first/last hit bonus as share of foe max HP
   innPerTier: 15, // inn price × tier of the region the party is in
   ko: { first: 0.1, step: 0.05, cap: 0.3 }, // XP lost on knockout, as a share of the level's requirement
@@ -57,7 +83,7 @@ export const TUNE = {
   items: {
     potion: { price: 30, heal: 0.4 },
     ether: { price: 25, mp: 15 },
-    feather: { price: 90 },
+    feather: { price: 72 },
     eliteFeather: { price: 220, revive: 0.25 },
     antidote: { price: 20 },
     remedy: { price: 60 },
@@ -154,6 +180,26 @@ export const SCHOOLS = {
   ward: { name: "Ward", attr: "order", lore: "A house in order holds against the bad week." },
   finish: { name: "Finish", attr: "resolve", lore: "The last push is worth more than the first." },
   charm: { name: "Charm", attr: "charisma", lore: "Some fights are won by not having them." },
+};
+
+// The innkeeper's word on the price, one line for each region. {price} is the night's cost in gold.
+export const INN = {
+  pal: { o: "#1b1424", e: "#1b1424", h: "#8a8f98", s: "#e0b48a", a: "#6b4a2a", w: "#e8dcc0", b: "#3e3226" },
+  prices: [
+    "{price} gold, and that's the meadow price. A bed, a fire and a bowl of something hot. No questions.",
+    "{price} gold out here in the Greywood. The wolves have made firewood dear.",
+    "{price} gold. Count it twice: in the Grove, coins have a way of walking off.",
+    "{price} gold this close to the Crypts. Nobody sleeps well, but everybody sleeps.",
+    "{price} gold. The old machines tick all night, but the beds are dry.",
+    "{price} gold up in the Pass. The giants take a toll on the road, and I take one on the bed.",
+    "{price} gold on the Cliffs. You're paying for every drake I don't let in.",
+    "{price} gold. Up in the Peaks, you pay for the view.",
+  ],
+  rested: "Everyone's on their feet and fed. Come back when the road has had its way with you.",
+  fallen: "The ones lying down, I can't help. Raising the dead has never been on the bill.",
+  poor: "{price} gold, and your purse says {gold}. The fire by the door is free, but the beds aren't.",
+  night: "The fire burns low. Somewhere a door creaks, and nobody gets up to see.",
+  morning: "The party wakes refreshed.",
 };
 
 // Who may stand in the Angel's place. Lunaria by right, or Alecta usurping it.

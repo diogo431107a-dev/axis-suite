@@ -1,4 +1,4 @@
-import { ANGELS, ATTR, AVATARS, CLASSES, ENEMY_BY_KEY, ITEMS, SKINS } from "./data.js";
+import { ANGELS, ATTR, AVATARS, CLASSES, ENEMY_BY_KEY, INN, ITEMS, SKINS } from "./data.js";
 import { BGS, GRIDS, HAND, PROPS, PROP_PAL } from "./grids.js";
 import { findHabit } from "./rules.js";
 import { RM, state } from "./views.js";
@@ -107,6 +107,7 @@ export function heroSprite(avatarId) {
   const pal = Object.assign({ o: "#1b1424", e: "#1b1424" }, av.pal);
   return cellsFor("hero:" + av.id, [{ rows: GRIDS.hero, pal }, propLayer(av.prop, av.d || shade(av.pal.a, -0.2))]);
 }
+export const clerkSprite = () => cellsFor("clerk", [{ rows: GRIDS.clerk, pal: INN.pal }, propLayer("mug", "#b07a45")]);
 export const tombSprite = () =>
   cellsFor("tomb", [{ rows: GRIDS.tomb, pal: { a: "#8a8698", b: "#4a4658", c: "#b5b2c2", d: "#4f7a3a" } }]);
 export const itemSprite = (key) => cellsFor("i:" + key, [{ rows: GRIDS[ITEMS[key].grid], pal: ITEMS[key].pal }]);

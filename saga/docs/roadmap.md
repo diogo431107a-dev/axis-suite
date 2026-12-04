@@ -6,17 +6,18 @@ Items tagged #review or #approved in the owner's notes, and what the owner asked
 
 ## The order at a glance
 
-| Phase | Work                                  | Status    | Why it comes here                                        |
-| ----- | ------------------------------------- | --------- | -------------------------------------------------------- |
-| 0     | The documents                         | Done      | Everything below refers to them                          |
-| 1     | Two small fixes                       | Done      | Independent of everything else                           |
-| 2     | Roster cards and notes                | Done      | One redesign of the card, one change to the saved game   |
-| 3     | In-game help, then strip explanations | Done      | Explanations need a new home before they leave           |
-| 4     | Lore in the labels                    | Done      | Only what survives phase 3 gets rewritten, and only once |
-| 5     | Roster simple/detailed mode           | Rejected  | Phase 2's button already solved it                       |
-| 6     | Inn art and clerk                     | Postponed | Speaks in the voice set by phase 4                       |
-| 7     | Damage formula and misses             | Postponed | No solution yet for a miss on a real deed                |
-| 8     | Angel mode                            | Done      | Needs the lore; tuned against today's combat numbers     |
+| Phase | Work                                  | Status   | Why it comes here                                        |
+| ----- | ------------------------------------- | -------- | -------------------------------------------------------- |
+| 0     | The documents                         | Done     | Everything below refers to them                          |
+| 1     | Two small fixes                       | Done     | Independent of everything else                           |
+| 2     | Roster cards and notes                | Done     | One redesign of the card, one change to the saved game   |
+| 3     | In-game help, then strip explanations | Done     | Explanations need a new home before they leave           |
+| 4     | Lore in the labels                    | Done     | Only what survives phase 3 gets rewritten, and only once |
+| 5     | Roster simple/detailed mode           | Rejected | Phase 2's button already solved it                       |
+| 6     | Inn art and clerk                     | Done     | Speaks in the voice set by phase 4                       |
+| 7     | Damage formula and misses             | Done     | Misses by chance rejected; Blind stays                   |
+| 8     | Angel mode                            | Done     | Needs the lore; tuned against today's combat numbers     |
+| 9     | Falls, feathers and deed spells       | Done     | Asked for by the owner with phases 6 and 7               |
 
 ## Done
 
@@ -69,47 +70,36 @@ Like Trance in Final Fantasy IX: a bar fills slowly and, once full, gives benefi
 
 The numbers are `TUNE.angel` in `web/data.js`, and the manual's spoiler part lists them. If Phase 7 ever changes the combat numbers, they need tuning again.
 
+### Phase 6: Inn art and clerk
+
+- **Inn** at camp opens a scene: the inn's room (`web/inn.js`), the innkeeper behind the counter (the `clerk` grid in `web/grids.js`) and the hero at it.
+- The innkeeper names the night's price for the region, one line for each tier (`INN` in `web/data.js`), then **Rest** or **Not tonight**. With no one to rest, or too little gold, they say so and only **Leave** shows.
+- Resting lets the night fall over the room and lifts it again, then the party is back at camp.
+- The inn's panel on the camp page is gone.
+
+### Phase 7: Damage formula and misses
+
+- **Misses by chance are rejected.** When an activity is done, the reward it gives in the game is the damage done. In another game a miss just means attacking again; here it would mean doing the deed again. So no base hit chance and no evasive foes.
+- **Blind stays as it is**, a 50% chance of missing that still records the habit. Blind comes only from a tithe the purse couldn't pay, so a miss always traces back to a vice, never to luck. In Final Fantasy, Blind (or Darkness) works the same way: physical attacks miss far more often until it is cured.
+- **Level-scaled damage**, in the Final Fantasy style: `power = (8 + 7 × level) × (1 + level² / 40) × 1.06^(mastery − 1)`. Max HP grows the same way, `(40 + 10 × level) × (1 + level² / 30)`. The redundant `points` term is gone.
+- **Defense** as a share of each blow by foe family, like Final Fantasy VII's `(512 − defense) / 512`, with 5% more for a boss and never more than 40% (`TUNE.defense`). A blow always lands for most of its power, never 0 or 1.
+- **Tuned by simulation.** `tools/balance.js` plays a party up the road with the real rules. With today's rules its party is stuck in tiers II–IV, falling hundreds of times per victory. With the new numbers it reaches the end: tiers I–IV take about 8–10 deeds per victory, tiers V–VII are the hardest stretch with a fall about every one or two victories, and the dragons give way to a party kept long enough. Foe HP now grows ×1.82 per tier, foe damage ×1.42 and XP ×2.05.
+- The hero's sheet still has no effect in battle.
+
+### Phase 9: Falls, feathers and deed spells
+
+- **A fall no longer heals the foe.** It keeps its wounds and the engagement earned against it, as when the party runs. Each knockout still costs its XP. No gold is lost.
+- **The Angel stays** when the party falls, with the turns she has left. She used to be sent away on purpose.
+- **The glitch where the party stood up again** before "The party falls": the party now stays down until the battle closes (`wakeAtCamp` runs from `finishSession`). A game saved mid-fall goes straight to its battle report on loading.
+- **Phoenix Feathers** cost 72 gold instead of 90. Chests are unchanged, by the owner's choice.
+- **A deed can be a spell.** A companion can spend a habit just done on its school's spell instead of an attack. It costs MP, counts the habit and trains mastery and the spell. Tasks still cast as before.
+- **Counting a deed** ([honor.md](honor.md)): advice for the honor system, linked from the help.
+
 ## Rejected
 
 ### Phase 5: Roster simple/detailed mode
 
 Phase 2's button already does this. The owner decided it stays as it is.
-
-## Postponed
-
-Not now, and no promise. They are in the order they should happen if they happen.
-
-### Phase 6: Inn art and clerk
-
-- Art for the inn, in `web/grids.js` like the rest of the game's pixel art.
-- A short dialog with a clerk who greets you and states the price, explaining in their own words that it follows the tier of the region. For example: "Fifteen a head in the meadows. Up in the Peaks, you'll pay for the view."
-
-This replaces the inn's panel on the camp page, which frees space there.
-
-### Phase 7: Damage formula and misses
-
-**Why it is postponed.** When an activity is done, the reward it gives in the game is the damage done, so too many misses might be demotivating. In a regular game, a missed attack just means attacking again. Here, attacking again may mean doing the task again, which is a very different price. It waits until a solution is found.
-
-**"It seems the attacks never miss."** Correct: only Blind causes a miss, and it's a 50% chance. Foes never miss either. A base hit chance and evasive foes (bats, wisps) would add texture. One rule is fixed whatever is chosen: **a miss still records the habit**, as Blind already does, because the real repetition happened.
-
-**"How do professional games handle the damage formula?"** There are three broad families. The formulas here are simplified and from general knowledge, not checked against each game's sources.
-
-| Family       | Shape                                                                    | Examples                  | Good                                         | Bad                                                               |
-| ------------ | ------------------------------------------------------------------------ | ------------------------- | -------------------------------------------- | ----------------------------------------------------------------- |
-| Subtractive  | `attack − defence`                                                       | Dragon Quest, early RPGs  | Easy to read. Defence feels strong.          | Falls to almost nothing when a foe outgrows you. Needs a minimum. |
-| Ratio        | `power × attack ÷ defence`                                               | Pokémon, many modern RPGs | Stays sensible across large ranges of stats. | Less intuitive by hand, and a single stat rarely feels decisive.  |
-| Level-scaled | Damage grows with level and stats multiplied, then is reduced by defence | Final Fantasy series      | Levels feel powerful. Big numbers feel good. | Harder to balance, and can run away at the top.                   |
-
-Nearly all of them add a small random spread, critical hits, and multipliers for element or status.
-
-**What Saga does today:** `(8 + 4 × level + points) × 1.06^(mastery − 1)`, ±10%, with a 10% chance of ×1.5. There is no defence, so a foe's toughness is only its HP. Two oddities surfaced while writing the manual:
-
-- `points` is always 3 × level, so level and points are one number: effectively `8 + 7 × level`.
-- The hero's attribute sheet has no effect on combat at all. It only sets the hero's level, which only counts for the ranking.
-
-**Recommendation:** a ratio formula, with a defence value for each foe family. Foes' HP grows by ×1.75 per tier, so a subtractive formula would swing between useless and overwhelming. Give the hero's sheet a small party-wide effect, so the attributes matter in battle.
-
-Any change here needs the balance simulated again. `TUNE` in `web/data.js` was tuned that way, and today's numbers assume a first knockout within about 5 fights.
 
 ## Open questions from the documents
 
