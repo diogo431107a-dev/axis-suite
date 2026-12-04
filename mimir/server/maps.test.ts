@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { generateNKeysBetween } from "fractional-indexing";
+import { generateKeyBetween } from "fractional-indexing";
 import { LIMITS, type ExportFile, type MapData, type Op, type Side } from "../shared/protocol.ts";
 import { openDatabase } from "./db.ts";
 import { StoreError } from "./errors.ts";
@@ -205,14 +205,19 @@ describe("ops", () => {
   });
 
   it("refuses more nodes than a map holds, counting deleted ones until they are purged", () => {
-    const ranks = generateNKeysBetween(null, null, LIMITS.mapNodes);
-    const ops = ranks.slice(0, LIMITS.mapNodes - 1).map((rank, i): Op => create(root, `n${i}`, "right", rank)[0]);
-    for (let i = 0; i < ops.length; i += LIMITS.opsPerBatch) {
-      expect(apply(ops.slice(i, i + LIMITS.opsPerBatch)).rejected).toEqual([]);
-    }
-    apply([{ op: "delete", id: ops[0]!.id }]);
-    const [one] = create(root, "one too many", "left");
-    expect(apply([one]).rejected[0]?.reason).toBe(`a map holds at most ${LIMITS.mapNodes} nodes`);
+    // One short of full, in one step from a backup: filling it op by op is slow.
+    const children = Array.from({ length: LIMITS.mapNodes - 2 }, (_, i) => ({ text: `n${i}`, side: "right" }));
+    const file = { format: "mimir", version: 1, maps: [{ root: { text: "Full", children } }] };
+    const [mapId] = maps.restore("odin", file).ids;
+    const nodes = maps.load("odin", mapId!).nodes;
+    const fullRoot = nodes.find((n) => n.parentId === null)!.id;
+    const last = nodes.reduce((max, n) => (n.rank > max ? n.rank : max), "");
+
+    const [filling] = create(fullRoot, "the last one", "right", generateKeyBetween(last, null));
+    expect(apply([filling], "odin", mapId).rejected).toEqual([]);
+    apply([{ op: "delete", id: filling.id }], "odin", mapId);
+    const [one] = create(fullRoot, "one too many", "left");
+    expect(apply([one], "odin", mapId).rejected[0]?.reason).toBe(`a map holds at most ${LIMITS.mapNodes} nodes`);
   });
 
   it("refuses text over the limit and malformed ops", () => {
