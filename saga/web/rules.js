@@ -279,6 +279,16 @@ export function angelTurn(s) {
       u.mp += mp;
       if (hp || mp) regen.push({ id: u.id, hp, mp });
     }
+  if (regen.length)
+    addLog(
+      s,
+      `${ANGELS[a.who].name} tends the party: ${regen
+        .map(
+          (r) =>
+            `${findHabit(s, r.id).name} ${[r.hp && `+${r.hp} HP`, r.mp && `+${r.mp} MP`].filter(Boolean).join(" and ")}`,
+        )
+        .join(", ")}.`,
+    );
   a.left--;
   if (a.left === 0) addLog(s, ANGELS[a.who].leaves);
   return regen;
@@ -399,14 +409,15 @@ export function endTurn(s, rng = Math.random) {
     turn = s.turn;
   const top = s.log[0];
   const { events, charmed } = foeTurn(s, rng);
-  const total = events.reduce((a, e) => a + e.dmg, 0);
   if (events.length) {
+    const took = new Map();
+    for (const e of events) took.set(e.name, (took.get(e.name) || 0) + e.dmg);
     addLog(
       s,
-      `${foe} attacks: ${events
+      `${foe} attacks with ${events
         .map((e) => e.move)
         .filter((m, i, a) => a.indexOf(m) === i)
-        .join(", ")} for ${total} damage.`,
+        .join(", ")}: ${[...took].map(([name, dmg]) => `${name} takes ${dmg}`).join(", ")}.`,
     );
     // The attack goes in the log before the knockouts it caused, which were written as they happened.
     const at = top ? s.log.indexOf(top) : s.log.length;
@@ -622,6 +633,7 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
   if (sc === "mend" || sc === "purge") {
     const cures = sc === "purge" ? purgeCures(L) : undefined;
     const healShare = SPELL_FX[sc](f);
+    const healed = [];
     for (const m of allies) {
       const amt = Math.min(maxHpOf(m) - m.hp, Math.ceil(maxHpOf(m) * healShare));
       m.hp += amt;
@@ -633,7 +645,15 @@ export function castSpell(s, id, taskId, rng = Math.random, now = Date.now()) {
         if (n) text = "CURED";
       }
       if (text) res.effects.push({ id: m.id, text });
+      if (amt || text === "CURED")
+        healed.push(`${m.name}${amt ? ` +${amt} HP` : ""}${text === "CURED" ? `${amt ? " and" : ""} cured` : ""}`);
     }
+    addLog(
+      s,
+      healed.length
+        ? `${SCHOOLS[sc].name}: ${healed.join(", ")}.`
+        : `${SCHOOLS[sc].name} finds ${sc === "mend" ? "no one hurt" : "nothing to heal or cure"}.`,
+    );
   } else if (sc === "insight") {
     s.enemy.insight = { mult: 1 - SPELL_FX.insight(f), by: u.id };
     res.effects.push({ foe: true, text: "WEAKENED" });
@@ -726,6 +746,7 @@ export function defeatEnemy(s, rng = Math.random) {
   s.fame += def.tier * (1 + killed.star);
   if (def.tier === 8) s.dragonKills++;
   addLog(s, `${enemyName(killed)} is defeated. +${pay.xp} XP shared, +${pay.gold} gold.`);
+  for (const g of pay.gains) if (g.lv1 > g.lv0) addLog(s, `${g.name} reaches LV ${g.lv1}, with full HP and MP.`);
   pay.chest = rollChest(s, def, rng);
   if (s.session) {
     s.session.kills.push(killed.key);

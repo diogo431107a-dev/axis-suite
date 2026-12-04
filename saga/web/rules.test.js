@@ -27,6 +27,7 @@ import {
   itemCount,
   joinParty,
   logVice,
+  lvOf,
   maxHpOf,
   maxMpOf,
   memberGuard,
@@ -585,12 +586,44 @@ describe("the battle log", () => {
     expect(at(s, "from poison")).toBeGreaterThanOrEqual(0);
   });
 
+  it("names who took what from the foe's attack", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    const hp = u.hp;
+    endTurn(s, quiet);
+    expect(at(s, `Habit takes ${hp - u.hp}`)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("has what Mend heals", () => {
+    const { s, u } = ready("vitality");
+    u.hp = 10;
+    castSpell(s, u.id, DEED, quiet);
+    expect(s.log.some((l) => l.text === `Mend: Habit +${u.hp - 10} HP.`)).toBe(true);
+  });
+
+  it("has what Lunaria gives back at the end of a turn", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    Object.assign(s.angel, { who: "lunaria", left: 3 });
+    u.hp = maxHpOf(u) - 10;
+    endTurn(s, quiet);
+    expect(at(s, "Lunaria tends the party: Habit +")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("has a level reached after a victory", () => {
+    const { s, u } = ready("body", "cellar-rat");
+    s.enemy.hp = 1;
+    s.enemy.eng[u.id] = 1;
+    u.xp = lvOf(u).need - 1; // one XP short of LV 2
+    attack(s, u.id, quiet);
+    expect(lvOf(u).level).toBe(2);
+    expect(at(s, "Habit reaches LV 2, with full HP and MP.")).toBeGreaterThanOrEqual(0);
+  });
+
   it("has the foe's attack before the knockouts it caused", () => {
     const { s, u } = ready("body");
     u.hp = 1;
     endTurn(s, quiet);
     expect(at(s, "is knocked out")).toBeGreaterThanOrEqual(0);
-    expect(at(s, "is knocked out")).toBeLessThan(at(s, "attacks:"));
+    expect(at(s, "is knocked out")).toBeLessThan(at(s, "attacks with"));
   });
 });
 
