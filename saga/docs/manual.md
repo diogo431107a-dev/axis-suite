@@ -141,7 +141,7 @@ The top of a companion's spell list says what its school does, whether it acts a
 
 ### Vices
 
-A vice is a bad habit you name on the Roster. Each time it gets the better of you, **pay the tithe**, honestly, in or out of battle. Paying never uses a turn. It takes points from one attribute on the hero's sheet and costs gold. If you can't pay, an ailment strikes the party instead. The game always says what a tithe will cost before you confirm.
+A vice is a bad habit you name on the Roster. Each vice needs a name of its own, so the log can tell their tithes apart. Each time it gets the better of you, **pay the tithe**, honestly, in or out of battle. Paying never uses a turn. It takes points from one attribute on the hero's sheet and costs gold. If you can't pay, an ailment strikes the party instead. The game always says what a tithe will cost before you confirm.
 
 Points taken by a vice stay taken. Repeating a vice makes it cost more. Only time cools it down: leave it alone for a while and it returns to its first price.
 
