@@ -5,6 +5,7 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 ## Unreleased
 
 - Development only: Saga's code is split into smaller files by topic: the rules in `web/rules/`, each screen in `web/views/`, and the battle's canvas in `web/scene.js`. Nothing changes in play.
+- **Sign out** now really signs you out. Before, the server never ended the session, so reloading the page signed you straight back in.
 
 ## 3.0.0 — 2026-12-04
 

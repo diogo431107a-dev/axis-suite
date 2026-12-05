@@ -180,7 +180,8 @@ export async function enter(path, fields) {
 
 export async function signOut() {
   await saveNow();
-  await api("POST", "/logout");
+  // An empty JSON body: the API takes writes only as JSON (sameOriginWrites in server/index.ts).
+  await api("POST", "/logout", {});
   account.player = null;
   showWelcome();
 }
