@@ -435,6 +435,9 @@ importers:
 
   saga:
     dependencies:
+      '@axis-suite/heimdall-client':
+        specifier: workspace:*
+        version: link:../packages/heimdall-client
       express:
         specifier: ^5.1.0
         version: 5.2.1(supports-color@8.1.1)

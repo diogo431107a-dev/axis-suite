@@ -4,6 +4,9 @@ What changed in Heimdall, newest first. Each version is tagged in git as `heimda
 
 ## Unreleased
 
+- Bifrost lists Habits Saga among the modules, now that Saga signs in through Heimdall, and counts it in your order like the others. Only Roundcube stays under "Also on this server".
+- Development only: signing in on the development server can send you back to Saga's, at 127.0.0.1:5183.
+
 ## 0.0.33 — 2026-11-26
 
 - Bifrost has a look of its own: the rainbow bridge over snowy plains, with snow falling (it stays still if your device is set to reduce motion).

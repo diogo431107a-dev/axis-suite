@@ -788,6 +788,9 @@ export const TITLE_LADDER = [
   [140, "Drake Hunter"],
 ];
 
+/** The longest hero name, in letters. Keep in step with HERO_NAME_MAX in server/heroes.ts. */
+export const HERO_NAME_MAX = 40;
+
 // Hero looks for character creation. Cosmetic only: each is the hero grid with its own colours and prop.
 export const AVATARS = [
   {

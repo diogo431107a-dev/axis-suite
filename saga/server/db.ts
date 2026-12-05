@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-// systemd sets STATE_DIRECTORY (/var/lib/saga), keeping the players and their games outside the
+// systemd sets STATE_DIRECTORY (/var/lib/saga), keeping the heroes and their games outside the
 // app and private to the service; locally it falls back to ./data.
 export const STATE_DIR = process.env.STATE_DIRECTORY ?? "data";
 export const DB_FILE = join(STATE_DIR, "saga.db");
@@ -39,6 +39,41 @@ const migrations: ((db: DatabaseSync) => void)[] = [
         expires_at TEXT NOT NULL,
         used_by    INTEGER REFERENCES players(id) ON DELETE SET NULL,
         used_at    TEXT
+      );
+      CREATE TABLE saves (
+        player_id    INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+        revision     INTEGER NOT NULL,                             -- +1 on every save
+        game_version INTEGER NOT NULL,                             -- the game's state.v
+        state        TEXT NOT NULL,                                -- the game as JSON
+        updated_at   TEXT NOT NULL,
+        level        INTEGER NOT NULL,
+        fame         INTEGER NOT NULL,
+        front_index  INTEGER NOT NULL,                             -- the furthest foe reached
+        dragon_kills INTEGER NOT NULL,
+        dragon_kinds INTEGER NOT NULL,
+        loops        INTEGER NOT NULL,
+        habit_count  INTEGER NOT NULL
+      );
+      CREATE INDEX saves_by_fame ON saves (fame DESC, level DESC);
+      CREATE INDEX saves_by_level ON saves (level DESC, fame DESC);
+    `);
+  },
+  // v2: Saga signs in through Heimdall. Its own players, passwords, sessions and invite codes go,
+  // and every hero with them: the owner chose to start everyone over. A player is now a Heimdall
+  // user (owner) with a hero, made on their first visit.
+  (db) => {
+    db.exec(`
+      DROP TABLE saves;
+      DROP TABLE sessions;
+      DROP TABLE invites;
+      DROP TABLE players;
+      CREATE TABLE players (
+        id           INTEGER PRIMARY KEY,
+        owner        TEXT NOT NULL UNIQUE,                         -- the Heimdall username, never shown
+        hero_name    TEXT NOT NULL UNIQUE COLLATE NOCASE,          -- the name the Hall of Fame shows
+        avatar       TEXT NOT NULL,
+        created_at   TEXT NOT NULL,
+        last_seen_at TEXT
       );
       CREATE TABLE saves (
         player_id    INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,

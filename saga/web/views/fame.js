@@ -4,14 +4,12 @@ import { state } from "../state.js";
 import { render } from "../views.js";
 import { esc } from "./parts.js";
 
-// The Hall of Fame: the public ranking, loaded from the server.
-
-// The public ranking of real players, loaded from the server (state.ui.ranking).
+// The Hall of Fame: every player's hero, ranked, loaded from the server (state.ui.ranking). It shows
+// only heroes, never whose they are.
 export function fameView() {
   const s = state,
     by = s.ui.rankBy || "fame",
     r = s.ui.ranking;
-  const signedIn = !!account.player;
   const row = (r) => `<tr class="${r.you ? "you" : ""}">
           <td class="num">${r.rank}</td>
           <td><span class="rank-who"><canvas class="px" data-sprite="avatar:${esc(r.avatar)}" data-s="2"></canvas><span><b>${esc(r.heroName)}</b>${r.you ? " (you)" : ""}<span class="t">${esc(fameTitle({ ...r, name: r.heroName }))}</span></span></span></td>
@@ -30,12 +28,7 @@ export function fameView() {
         <tbody>${r.rows.map(row).join("")}${below ? row(r.you) : ""}</tbody>
       </table>`;
   }
-  const yours =
-    signedIn && r && r.rows
-      ? r.you
-        ? ` You are rank #${r.you.rank} by ${by}.`
-        : " Keep a habit, and they may sing of you."
-      : "";
+  const yours = r && r.you ? ` You are rank #${r.you.rank} by ${by}.` : "";
   return `<main style="display:flex;flex-direction:column;gap:16px">
     <div class="page-head">
       <div>

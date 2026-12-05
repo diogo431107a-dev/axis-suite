@@ -1,6 +1,6 @@
 # Axis Suite
 
-Small self-hosted web apps ("modules") that share one sign-in (all but Saga, which has its own players). Everything runs on a single Debian 13 server behind Caddy.
+Small self-hosted web apps ("modules") that share one sign-in. Everything runs on a single Debian 13 server behind Caddy.
 
 | Module                            | What it is                                                                                                  | Port | Local port |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---- | ---------- |
@@ -15,7 +15,7 @@ Small self-hosted web apps ("modules") that share one sign-in (all but Saga, whi
 | [Althing](althing/README.md)      | A real-time chat: a lobby, rooms anyone can open, and direct messages, all kept on record.                  | 3008 | 8450       |
 | [Mimir](mimir/README.md)          | Mind maps that lay themselves out from the centre to both sides, with arrows, OPML in and out, and PNG.     | 3009 | 8451       |
 | [Urd](urd/README.md)              | A time tracker that stays open all day: one big clock, Play/Stop, and time and interruptions per period.    | 3010 | 8452       |
-| [Saga](saga/README.md)            | Habits Saga, a habit tracker played as a fantasy game, with its own players and a public ranking.           | 3011 | 8453       |
+| [Saga](saga/README.md)            | Habits Saga, a habit tracker played as a fantasy game, with a Hall of Fame of the heroes players name.      | 3011 | 8453       |
 | [Star](star/README.md)            | Every Man is a Star: the people you know and their families, charted as a night sky.                        | 3012 | 8454       |
 | [Fafnir](fafnir/README.md)        | Fafnir Personal Finances: what you have, what you owe and where your money goes, in US dollars.             | 3013 | 8455       |
 | [Tyr](tyr/README.md)              | A dossier of people: what was said, when and where, and how you came to know it.                            | 3014 | 8456       |
@@ -43,7 +43,7 @@ browser ──https──▶ Caddy ──▶ heimdall   127.0.0.1:3000   account
                         ├──▶ althing    127.0.0.1:3008   chat API, live updates + static frontend
                         ├──▶ mimir      127.0.0.1:3009   mind-map API + static frontend
                         ├──▶ urd        127.0.0.1:3010   time-tracker API, live updates + static frontend
-                        ├──▶ saga       127.0.0.1:3011   game API + static frontend (its own accounts)
+                        ├──▶ saga       127.0.0.1:3011   game API + static frontend
                         ├──▶ star       127.0.0.1:3012   night-sky API + static frontend
                         ├──▶ fafnir     127.0.0.1:3013   finances API + static frontend
                         ├──▶ tyr        127.0.0.1:3014   dossier API + static frontend
@@ -56,8 +56,6 @@ valhalla2's API   ── HTTPS ──▶ api.anthropic.com (the Claude API, on t
                   ── HTTPS ──▶ api.x.ai (the xAI API, for Grok companions, on its own key file)
 ```
 
-Saga is the exception: its players are its own, so it never asks Heimdall anything. What follows is about every other module.
-
 - **Shared cookie.** Heimdall sets the session cookie `heimdall_sid`. On a real domain it is scoped to the parent domain (`COOKIE_DOMAIN`), so browsers send it to every module's subdomain. On `localhost` or an IP address all modules share one host, so the cookie needs no domain.
 - **Who is signed in.** Each module's API runs `requireUser` from `@axis-suite/heimdall-client/server`, which forwards the browser's cookie to Heimdall's `GET /whoami` on every request. Closing the session in Heimdall therefore signs the user out of every module at once. Each of those requests also counts as use: a session ends after 48 hours without any, and 14 days after sign-in at the latest.
 - **Return after sign-in.** When nobody is signed in, the module's page sends the browser to Heimdall's `/?next=<page>`. Heimdall only sends users back to origins that were registered with it: the installer gives each module a systemd drop-in, `/etc/systemd/system/heimdall.service.d/origin-<module>.conf`, setting `RETURN_ORIGIN_<MODULE>`.
@@ -68,7 +66,7 @@ Saga is the exception: its players are its own, so it never asks Heimdall anythi
 
 Every module stands on its own. This is why each has its own SQLite file, and it holds for every module to come.
 
-- **A module talks only to Heimdall.** No module calls another, reads another's database or imports from another. Saga doesn't even talk to Heimdall, and the exchange-rate sources Fafnir calls and the Claude and xAI APIs Valhalla 2 calls are outside the suite, not modules.
+- **A module talks only to Heimdall.** No module calls another, reads another's database or imports from another. The exchange-rate sources Fafnir calls and the Claude and xAI APIs Valhalla 2 calls are outside the suite, not modules.
 - **A module answers only for its own data.** There are no shared person IDs, no links or reminders between modules, and nothing that keeps two modules in agreement. Vinr, Star and Tyr can each know the same person; whether what they hold matches is up to the user, and the suite doesn't enforce it. The same goes for any other overlap.
 - **Modules are meant to differ.** Each covers a different need, so each is designed and built for that need, in how it looks and how it works. A resemblance between two modules would suggest a connection that doesn't exist. A design choice is shared only when it is generic and makes things easier for the user, such as finding the version in the About box behind the logo at the top left.
 
@@ -241,7 +239,7 @@ Each module keeps its data in its own systemd `StateDirectory`, `/var/lib/<modul
 | Althing    | every message, room and profile, kept on record                        | `/var/lib/althing/althing.db`   |
 | Mimir      | every user's maps                                                      | `/var/lib/mimir/mimir.db`       |
 | Urd        | every user's sessions and projects                                     | `/var/lib/urd/urd.db`           |
-| Saga       | every player's account and game, and the invite codes                  | `/var/lib/saga/saga.db`         |
+| Saga       | every player's hero and game                                           | `/var/lib/saga/saga.db`         |
 | Star       | every user's sky: the people, their memos and how they connect         | `/var/lib/star/star.db`         |
 | Fafnir     | every user's accounts and entries, and the exchange rates              | `/var/lib/fafnir/fafnir.db`     |
 | Tyr        | every user's files on people: their entries, places and profiles       | `/var/lib/tyr/tyr.db`           |

@@ -3,7 +3,7 @@ import { account, refreshRank } from "./net.js";
 import { startScene, stopScene } from "./scene.js";
 import { hydrate } from "./sprites.js";
 import { state } from "./state.js";
-import { accountView, passwordView, welcomeView } from "./views/account.js";
+import { accountView, troubleView, welcomeView } from "./views/account.js";
 import { bestiaryView } from "./views/bestiary.js";
 import { campView } from "./views/camp.js";
 import { fameView, showRanking } from "./views/fame.js";
@@ -50,15 +50,7 @@ export function header() {
     </div>
   </header>`;
 }
-// The top bar for visitors who aren't signed in, looking at the Hall of Fame.
-export function guestHeader() {
-  return `<header class="top">
-    <button class="logo" data-action="about" title="About Habits Saga">HABITS<br>SAGA</button>
-    <div class="hud"><button class="btn small" data-action="help" title="Help" aria-label="Help">?</button><button class="btn small primary" data-action="nav" data-view="welcome">Sign in or join</button></div>
-  </header>`;
-}
-
-// Shortcuts for trying the game out, only in development (pnpm dev): the ranking is public.
+// Shortcuts for trying the game out, only in development (pnpm dev): the Hall of Fame is real.
 export function debugStrip() {
   if (!import.meta.env.DEV || inBattle()) return "";
   return `<footer class="debug" aria-label="Prototype tools">
@@ -74,7 +66,7 @@ export function debugStrip() {
 
 export const VIEWS = {
   welcome: welcomeView,
-  password: passwordView,
+  trouble: troubleView,
   account: accountView,
   camp: campView,
   roster: rosterView,
@@ -87,9 +79,9 @@ export const VIEWS = {
 };
 export function render() {
   const view = state.ui.view;
-  const bare = view === "welcome" || view === "password";
-  const top = bare ? "" : account.player ? header() + noticeBar() : guestHeader();
-  app.innerHTML = top + VIEWS[view]() + (bare || !account.player ? "" : debugStrip());
+  // The hero creation and the trouble page come before any game, so they have no top bar.
+  const bare = view === "welcome" || view === "trouble" || !account.player;
+  app.innerHTML = (bare ? "" : header() + noticeBar()) + VIEWS[view]() + (bare ? "" : debugStrip());
   hydrate(app);
   if (inBattle()) {
     startScene();

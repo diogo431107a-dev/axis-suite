@@ -88,7 +88,7 @@ export function heroSheet(s) {
         <div class="hero-lv"><span>Level <b>${hi.level}</b></span><span class="num">${hi.into} / ${hi.need} pts</span></div>
         ${bar(pct(hi.into, hi.need), "var(--accent)")}
         <div class="hero-lv"><span>${hi.total} attribute points</span><span>Fame <b>${s.fame}</b></span></div>
-        <div class="hero-lv"><span>Hall of Fame</span><button class="linkish" data-action="nav" data-view="fame">${account.rank ? `Rank #${account.rank} by fame` : s.habits.length ? "See the ranking" : "Add a habit to be ranked"}</button></div>
+        <div class="hero-lv"><span>Hall of Fame</span><button class="linkish" data-action="nav" data-view="fame">${account.rank ? `Rank #${account.rank} by fame` : "See the ranking"}</button></div>
       </div>
     </div>
     <h2 class="sect">Attributes</h2>

@@ -1,37 +1,33 @@
-import type { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountError, SESSION_IDLE_MS, createAccounts, normalizeInvite, type Accounts } from "./accounts.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "./db.ts";
+import { HERO_NAME_MAX, HeroError, createHeroes, type Heroes } from "./heroes.ts";
 import { RANKING_SIZE, createSaves, type Saves, type Summary } from "./saves.ts";
 
-// Real hashing is slow on purpose; password.test.ts checks it. Here a quick stand-in does (vi.mock runs first).
-vi.mock("./password.ts", () => ({
-  hashPassword: async (password: string) => `test$${password}`,
-  verifyPassword: async (password: string, stored: string) => stored === `test$${password}`,
-}));
-
 let db: DatabaseSync;
-let accounts: Accounts;
+let heroes: Heroes;
 let saves: Saves;
 let now: number;
 
-/** The AccountError a call rejects with (fails the test if it doesn't). */
-async function refusal(fn: () => unknown): Promise<AccountError> {
+/** The HeroError a call throws (fails the test if it doesn't). */
+function refusal(fn: () => unknown): HeroError {
   try {
-    await fn();
+    fn();
   } catch (err) {
-    if (err instanceof AccountError) return err;
+    if (err instanceof HeroError) return err;
     throw err;
   }
-  throw new Error("expected an AccountError");
+  throw new Error("expected a HeroError");
 }
 
-let joined = 0;
-/** A new player, joined with a fresh invite. */
-async function join(username: string, heroName = username) {
-  const { code } = accounts.createInvite();
-  now += 1000 * ++joined; // join order breaks ranking ties
-  return accounts.signUp({ invite: code, username, password: "correct horse", heroName, avatar: "knight" });
+let made = 0;
+/** A Heimdall user's new hero, named after them unless told otherwise. */
+function hero(owner: string, heroName = owner) {
+  now += 1000 * ++made; // the order heroes were made in breaks ranking ties
+  return heroes.createHero(owner, heroName, "knight");
 }
 
 const summary = (s: Partial<Summary> = {}): Summary => ({
@@ -47,89 +43,101 @@ const summary = (s: Partial<Summary> = {}): Summary => ({
 
 beforeEach(() => {
   db = openDatabase(":memory:");
-  now = Date.parse("2026-10-25T09:00:00Z");
-  accounts = createAccounts(db, () => now);
+  now = Date.parse("2026-12-05T09:00:00Z");
+  heroes = createHeroes(db, () => now);
   saves = createSaves(db, () => now);
 });
 
-describe("invites", () => {
-  it("reads codes however they are typed", () => {
-    expect(normalizeInvite("saga-7kq2-m9xd")).toBe("SAGA-7KQ2-M9XD");
-    expect(normalizeInvite(" 7KQ2 M9XD ")).toBe("SAGA-7KQ2-M9XD");
-    expect(normalizeInvite("7KQ2M9")).toBe("");
+describe("the database", () => {
+  let dir = "";
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = "";
   });
 
-  it("lets one player join with a code, and only one", async () => {
-    const { code } = accounts.createInvite("for Ana");
-    const p = await accounts.signUp({
-      invite: code.toLowerCase(),
-      username: "ana",
-      password: "correct horse",
-      heroName: "  Ana   the Bold ",
-      avatar: "sage",
-    });
-    expect(p).toMatchObject({ username: "ana", heroName: "Ana the Bold", avatar: "sage" });
-    const again = await refusal(() =>
-      accounts.signUp({ invite: code, username: "bob", password: "correct horse", heroName: "Bo", avatar: "sage" }),
-    );
-    expect(again.status).toBe(403);
-    expect(accounts.listInvites()[0]).toMatchObject({ code, note: "for Ana", usedBy: "ana" });
-  });
+  it("starts everyone over when it leaves Saga's own accounts behind", () => {
+    dir = mkdtempSync(join(tmpdir(), "saga-"));
+    const file = join(dir, "saga.db");
+    // A database from before Heimdall: schema v1 with a player, a session, an invite and a save.
+    const v1 = new DatabaseSync(file);
+    v1.exec(`
+      PRAGMA user_version = 1;
+      CREATE TABLE players (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        password_hash TEXT NOT NULL, must_change_password INTEGER NOT NULL DEFAULT 0,
+        hero_name TEXT NOT NULL UNIQUE COLLATE NOCASE, avatar TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT);
+      CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL, last_used_at TEXT NOT NULL);
+      CREATE TABLE invites (code TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL, used_by INTEGER REFERENCES players(id) ON DELETE SET NULL, used_at TEXT);
+      CREATE TABLE saves (player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL, game_version INTEGER NOT NULL, state TEXT NOT NULL, updated_at TEXT NOT NULL,
+        level INTEGER NOT NULL, fame INTEGER NOT NULL, front_index INTEGER NOT NULL, dragon_kills INTEGER NOT NULL,
+        dragon_kinds INTEGER NOT NULL, loops INTEGER NOT NULL, habit_count INTEGER NOT NULL);
+      INSERT INTO players VALUES (1, 'ana', 'scrypt$x$y', 0, 'Ana', 'sage', '2026-11-01', NULL);
+      INSERT INTO sessions VALUES ('h', 1, '2026-11-01', '2026-11-01');
+      INSERT INTO invites VALUES ('SAGA-AAAA-BBBB', '', '2026-11-01', '2026-12-01', 1, '2026-11-01');
+      INSERT INTO saves VALUES (1, 3, 7, '{"v":7}', '2026-11-02', 4, 12, 3, 0, 0, 0, 2);
+    `);
+    v1.close();
 
-  it("refuses an expired code", async () => {
-    const { code } = accounts.createInvite();
-    now += 31 * 24 * 60 * 60_000;
-    const err = await refusal(() =>
-      accounts.signUp({ invite: code, username: "ana", password: "correct horse", heroName: "Ana", avatar: "sage" }),
-    );
-    expect(err.message).toMatch(/expired/);
-  });
-
-  it("keeps the code when the sign-up is refused", async () => {
-    await join("ana", "Ana");
-    const { code } = accounts.createInvite();
-    const taken = await refusal(() =>
-      accounts.signUp({ invite: code, username: "bob", password: "correct horse", heroName: "ANA", avatar: "sage" }),
-    );
-    expect(taken.status).toBe(409);
-    expect(accounts.listInvites().find((i) => i.code === code)?.usedBy).toBeNull();
+    const migrated = openDatabase(file);
+    const tables = (migrated.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[])
+      .map((t) => t.name)
+      .sort();
+    expect(tables).toEqual(["players", "saves"]);
+    expect(migrated.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+    expect(migrated.prepare("SELECT count(*) AS n FROM players").get()).toEqual({ n: 0 });
+    expect(migrated.prepare("SELECT count(*) AS n FROM saves").get()).toEqual({ n: 0 });
+    // The new hero table works.
+    createHeroes(migrated).createHero("prefsbs", "Ana", "sage");
+    migrated.close();
   });
 });
 
-describe("signing in", () => {
-  it("checks the password, and ignores the username's case", async () => {
-    await join("Ana");
-    expect(await accounts.signIn("ana", "correct horse")).toMatchObject({ username: "Ana" });
-    expect(await accounts.signIn("ana", "wrong horse")).toBeNull();
-    expect(await accounts.signIn("nobody", "correct horse")).toBeNull();
+describe("heroes", () => {
+  it("has none until the player makes one", () => {
+    expect(heroes.heroOf("prefsbs")).toBeNull();
+    const h = heroes.createHero("prefsbs", "  Prefsbs,   Destroyer of Delayed Tasks ", "sage");
+    expect(h).toMatchObject({ heroName: "Prefsbs, Destroyer of Delayed Tasks", avatar: "sage" });
+    expect(heroes.heroOf("prefsbs")).toEqual(h);
   });
 
-  it("ends a session nobody used for 30 days", async () => {
-    const p = await join("ana");
-    const token = accounts.createSession(p.id);
-    now += SESSION_IDLE_MS - 60_000;
-    expect(accounts.sessionPlayer(token)?.id).toBe(p.id);
-    now += SESSION_IDLE_MS - 60_000; // it was used just now, so it lives on
-    expect(accounts.sessionPlayer(token)?.id).toBe(p.id);
-    now += SESSION_IDLE_MS + 60_000;
-    expect(accounts.sessionPlayer(token)).toBeNull();
+  it("makes one hero per player", () => {
+    hero("ana");
+    expect(refusal(() => heroes.createHero("ana", "Another", "knight")).status).toBe(409);
   });
 
-  it("makes a player choose a new password after the owner resets it", async () => {
-    const p = await join("ana");
-    const token = accounts.createSession(p.id);
-    const temporary = await accounts.resetPassword("ana");
-    expect(accounts.sessionPlayer(token)).toBeNull(); // signed out everywhere
-    const back = await accounts.signIn("ana", temporary);
-    expect(back?.mustChangePassword).toBe(true);
-    await accounts.changePassword(p.id, temporary, "a brand new one");
-    expect((await accounts.signIn("ana", "a brand new one"))?.mustChangePassword).toBe(false);
+  it("refuses a hero name already taken, in any case", () => {
+    hero("ana", "Rowan the Steadfast");
+    const taken = refusal(() => heroes.createHero("bob", "ROWAN THE STEADFAST", "knight"));
+    expect(taken.status).toBe(409);
+    expect(heroes.heroOf("bob")).toBeNull();
+    // Keeping one's own name while changing the look is fine.
+    expect(heroes.setHero("ana", "rowan the steadfast", "ranger")).toMatchObject({ avatar: "ranger" });
+  });
+
+  it(`allows names of up to ${HERO_NAME_MAX} letters`, () => {
+    expect(hero("ana", "é".repeat(HERO_NAME_MAX)).heroName).toHaveLength(HERO_NAME_MAX);
+    expect(refusal(() => heroes.createHero("bob", "x".repeat(HERO_NAME_MAX + 1), "knight")).status).toBe(400);
+    expect(refusal(() => heroes.createHero("bob", "   ", "knight")).status).toBe(400);
+    expect(refusal(() => heroes.createHero("bob", "Bob", "dragon")).status).toBe(400);
+  });
+
+  it("deletes the heroes of users no longer in Heimdall, with their games", () => {
+    const a = hero("ana", "Ana");
+    const b = hero("bob", "Bob");
+    saves.save(a.id, 0, { v: 7 }, summary());
+    saves.save(b.id, 0, { v: 7 }, summary());
+    expect(heroes.removeUnknownOwners(new Set(["ana", "cyd"]))).toEqual([{ owner: "bob", heroName: "Bob" }]);
+    expect(heroes.heroOf("bob")).toBeNull();
+    expect(saves.load(b.id)).toBeNull();
+    expect(saves.load(a.id)).not.toBeNull();
   });
 });
 
 describe("saves", () => {
-  it("refuses a save made from an older revision, and hands back the newer one", async () => {
-    const p = await join("ana");
+  it("refuses a save made from an older revision, and hands back the newer one", () => {
+    const p = hero("ana");
     expect(saves.save(p.id, 0, { v: 4, gold: 1 }, summary())).toEqual({ ok: true, revision: 1 });
     expect(saves.save(p.id, 1, { v: 4, gold: 2 }, summary())).toEqual({ ok: true, revision: 2 });
     // another tab, still at revision 1
@@ -141,28 +149,28 @@ describe("saves", () => {
     expect(saves.save(p.id, 0, { v: 4, gold: 99 }, summary())).toMatchObject({ ok: false });
   });
 
-  it("starts at revision 1 again after starting over", async () => {
-    const p = await join("ana");
+  it("starts at revision 1 again after starting over", () => {
+    const p = hero("ana");
     saves.save(p.id, 0, { v: 4 }, summary());
     saves.clear(p.id);
     expect(saves.load(p.id)).toBeNull();
     expect(saves.save(p.id, 1, { v: 4 }, summary())).toEqual({ ok: true, revision: 1 });
   });
 
-  it("goes with the account", async () => {
-    const p = await join("ana");
+  it("goes with the hero", () => {
+    const p = hero("ana");
     saves.save(p.id, 0, { v: 4 }, summary());
-    await accounts.deleteAccount(p.id, "correct horse");
+    heroes.deleteHero("ana");
     expect(saves.load(p.id)).toBeNull();
     expect(saves.ranking("fame").rows).toEqual([]);
   });
 });
 
 describe("ranking", () => {
-  it("sorts by fame then level, or by level then fame, and early joiners first on a tie", async () => {
-    const a = await join("ana");
-    const b = await join("bob");
-    const c = await join("cyd");
+  it("sorts by fame then level, or by level then fame, and the first heroes first on a tie", () => {
+    const a = hero("ana");
+    const b = hero("bob");
+    const c = hero("cyd");
     saves.save(a.id, 0, { v: 4 }, summary({ fame: 10, level: 3 }));
     saves.save(b.id, 0, { v: 4 }, summary({ fame: 10, level: 5 }));
     saves.save(c.id, 0, { v: 4 }, summary({ fame: 2, level: 9 }));
@@ -176,25 +184,24 @@ describe("ranking", () => {
     ]);
   });
 
-  it("leaves out players without habits", async () => {
-    const a = await join("ana");
+  it("lists heroes without habits too, and never whose hero it is", () => {
+    const a = hero("prefsbs", "Prefsbs, Destroyer of Delayed Tasks");
     saves.save(a.id, 0, { v: 4 }, summary({ habits: 0 }));
-    expect(saves.ranking("fame", a.id)).toEqual({ rows: [], you: null });
+    const ranking = saves.ranking("fame", a.id);
+    expect(ranking.rows.map((r) => r.heroName)).toEqual(["Prefsbs, Destroyer of Delayed Tasks"]);
+    expect(ranking.you).toMatchObject({ rank: 1, you: true });
+    expect(JSON.stringify(ranking)).not.toMatch(/"prefsbs"|owner/);
   });
 
-  it("shows the top, and the player's own row below it", async () => {
+  it("shows the top, and the player's own row below it", () => {
     let last = 0;
-    // Straight into the table: hashing 101 passwords would take seconds.
-    const add = db.prepare(
-      "INSERT INTO players (username, password_hash, hero_name, avatar, created_at) VALUES (?, '-', ?, 'knight', ?)",
-    );
     for (let i = 0; i <= RANKING_SIZE; i++) {
-      const id = Number(add.run(`player${i}`, `player${i}`, new Date(now + i).toISOString()).lastInsertRowid);
+      const { id } = heroes.createHero(`player${i}`, `Hero ${i}`, "knight");
       saves.save(id, 0, { v: 4 }, summary({ fame: 1000 - i }));
       last = id;
     }
     const { rows, you } = saves.ranking("fame", last);
     expect(rows).toHaveLength(RANKING_SIZE);
-    expect(you).toMatchObject({ rank: RANKING_SIZE + 1, heroName: `player${RANKING_SIZE}`, you: true });
+    expect(you).toMatchObject({ rank: RANKING_SIZE + 1, heroName: `Hero ${RANKING_SIZE}`, you: true });
   });
 });

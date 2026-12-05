@@ -13,7 +13,7 @@ import {
 } from "./battle.js";
 import { TUNE } from "./data.js";
 import { openInn } from "./inn.js";
-import { account, changePassword, deleteAccount, enter, signOut, startOver } from "./net.js";
+import { account, createHero, deleteHero, startOver } from "./net.js";
 import { applyItem, buyItem, skipTier } from "./rules/camp.js";
 import { addLog, isWiped, partyUnits } from "./rules/core.js";
 import { applyDamage, chooseAngel, defeatEnemy, gameOver } from "./rules/fight.js";
@@ -292,17 +292,11 @@ export const ACTIONS = {
     const n = document.getElementById("f-name");
     if (n) n.focus();
   },
-  authMode: (d) => {
-    state.ui.authMode = d.mode;
-    render();
-    const first = app.querySelector("form input:not([type=hidden])");
-    if (first) first.focus();
-  },
   dismissNotice: () => {
     account.notice = "";
     render();
   },
-  signOut: () => signOut(),
+  reload: () => location.reload(),
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
@@ -323,38 +317,20 @@ app.addEventListener("change", (e) => {
   if (e.target.id === "volume") play("buy");
   if (e.target.name === "school") state.ui.taskSchool = e.target.value;
 });
-// Signing in, joining and the account page talk to the server. Their errors are written into the
-// form in place, so what was typed stays; the button is disabled while the server answers.
+// Making a hero and the account page talk to the server. Their errors are written into the form
+// in place, so what was typed stays; the button is disabled while the server answers.
 const ACCOUNT_FORMS = {
-  "signin-form": (v) => enter("/login", { username: v.username, password: v.password }),
-  "join-form": (v) =>
-    enter("/signup", {
-      invite: v.invite,
-      username: v.username,
-      password: v.password,
-      heroName: v.heroName,
-      avatar: v.avatar || "knight",
-    }),
-  "forced-password-form": async (v) => {
-    const err = await changePassword(v.current, v.next);
-    if (!err) go("camp");
-    return err;
-  },
-  "password-form": async (v, f) => {
-    const err = await changePassword(v.current, v.next);
-    if (!err) {
-      f.reset();
-      account.notice = "Your password is changed. Other devices are signed out.";
-      render();
-    }
-    return err;
-  },
+  "create-hero-form": (v) => createHero(v.heroName, v.avatar || "knight"),
   "hero-form": (v) => startOver(v.heroName, v.avatar || "knight"),
-  "delete-form": (v) => deleteAccount(v.password),
+  "delete-form": (v) =>
+    sameName(v.heroName, account.player.heroName)
+      ? deleteHero()
+      : Promise.resolve(`Type ${account.player.heroName} exactly, to show you mean it.`),
 };
+// The hero's name as typed to confirm a deletion: case and extra spaces don't matter.
+const sameName = (typed, name) => String(typed).replace(/\s+/g, " ").trim().toLowerCase() === name.toLowerCase();
 async function submitAccountForm(f) {
   const values = Object.fromEntries(new FormData(f));
-  if ("again" in values && values.again !== values.next) return showFormError(f, "The two new passwords don't match.");
   const button = f.querySelector("button[type=submit]");
   button.disabled = true;
   try {

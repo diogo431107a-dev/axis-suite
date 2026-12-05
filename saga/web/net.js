@@ -1,3 +1,4 @@
+import { signInUrl } from "@axis-suite/heimdall-client/browser";
 import { addLog } from "./rules/core.js";
 import { finishSession, summaryOf } from "./rules/progress.js";
 import { freshUi, seed, upgradeSave } from "./rules/save.js";
@@ -5,11 +6,19 @@ import { setState, state } from "./state.js";
 import { render } from "./views.js";
 
 /* =====================================================================
-   SERVER — the player's account, loading and saving the game, the ranking
+   SERVER — the player's hero, loading and saving the game, the ranking
    ===================================================================== */
-// The signed-in player ({ username, heroName, avatar, mustChangePassword }), or null.
+// Signing in is Heimdall's: a page without a Heimdall session goes there and comes back.
+// player: the signed-in player's hero ({ heroName, avatar }), or null before they have made one.
+// accountUrl: Heimdall, where they manage (and close) their session.
 // rank: the player's place by fame, for the hero sheet. notice: a message shown under the top bar.
-export const account = { player: null, rank: null, rankAt: 0, notice: "", saveFailing: false };
+export const account = { player: null, accountUrl: "", rank: null, rankAt: 0, notice: "", saveFailing: false };
+
+/** Leaves for Heimdall's sign-in page, which brings the browser back here afterwards. */
+function goSignIn(loginUrl) {
+  reloading = true;
+  location.replace(signInUrl(loginUrl));
+}
 
 /** Calls the API. Never throws: a network failure is { status: 0 } with an error to show. */
 export async function api(method, path, body) {
@@ -80,7 +89,6 @@ function newGame() {
 
 /** The story's opening, shown once to each hero, and then the choice of who stands in the Angel's place. */
 function offerOpening() {
-  if (account.player.mustChangePassword) return;
   if (!state.openingSeen) {
     state.openingSeen = true;
     state.ui.picker = { type: "opening" };
@@ -111,11 +119,14 @@ async function saveNow(keepalive = false) {
       revision = data.revision;
       savedJson = json;
       account.saveFailing = false;
+    } else if (res.status === 409 && data.code === "no-hero") {
+      reloadWith("This hero was deleted on another device or tab.");
     } else if (res.status === 409) {
       // Another tab or device saved first. Its game is the one that counts.
       reloadWith("This game was played on another device or tab. Showing the latest.");
-    } else if (res.status === 401) {
-      reloadWith("You were signed out. Sign in again to keep playing.");
+    } else if (res.status === 401 && data.loginUrl) {
+      // The Heimdall session ended. What wasn't saved is lost; signing in again brings back the rest.
+      goSignIn(data.loginUrl);
     } else account.saveFailing = true;
   } catch {
     account.saveFailing = true;
@@ -131,10 +142,12 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow(true);
 });
 
-/* ---------- signing in and out ---------- */
-function showWelcome(notice = "") {
+/* ---------- starting ---------- */
+/** The hero creation screen, for a player who hasn't made a hero yet. */
+function showCreate(notice = "") {
   setState(seed());
   state.ui = freshUi("welcome");
+  account.player = null;
   account.notice = notice;
   account.rank = null;
   revision = 0;
@@ -142,64 +155,65 @@ function showWelcome(notice = "") {
   render();
 }
 
+/** A page for when Saga can't be reached or can't load: the reason, and a button to try again. */
+function showTrouble(notice) {
+  setState(seed());
+  state.ui = freshUi("trouble");
+  account.player = null;
+  account.notice = notice;
+  render();
+}
+
 async function loadGame() {
   const { status, data } = await api("GET", "/save");
   if (status === 200) adopt(data);
   else if (status === 404) newGame();
-  else return showWelcome(data.error || "Couldn't load your game. Try again in a moment.");
-  if (account.player.mustChangePassword) state.ui.view = "password";
+  else if (status === 409)
+    return showCreate(); // the hero was deleted meanwhile
+  else return showTrouble(data.error || "Couldn't load your game. Try again in a moment.");
   offerOpening();
   render();
   refreshRank(true);
 }
 
-/** Where the page starts: the player's game if signed in, else the welcome screen. */
+/** Where the page starts: Heimdall's sign-in, the hero creation, or the player's game. */
 export async function boot() {
+  const { status, data } = await api("GET", "/me");
+  if (status === 401 && data.loginUrl) return goSignIn(data.loginUrl);
   try {
     account.notice = sessionStorage.getItem(NOTICE_KEY) || "";
     sessionStorage.removeItem(NOTICE_KEY);
   } catch {
     // storage unavailable: no notice
   }
-  const { status, data } = await api("GET", "/me");
-  if (status === 200) {
-    account.player = data;
-    await loadGame();
-  } else showWelcome(status === 401 ? account.notice : data.error);
+  if (status !== 200) return showTrouble(data.error || "Saga can't be reached. Try again in a moment.");
+  account.accountUrl = data.accountUrl;
+  if (!data.hero) return showCreate(account.notice);
+  account.player = data.hero;
+  await loadGame();
 }
 
-/** Signs in or joins (`path` is "/login" or "/signup"). Returns an error to show, or null. */
-export async function enter(path, fields) {
-  const { status, data } = await api("POST", path, fields);
-  if (status !== 200 && status !== 201) return data.error || "That didn't work. Try again.";
+/** Makes the player's first hero and starts their game. Returns an error to show, or null. */
+export async function createHero(heroName, avatar) {
+  const { status, data } = await api("POST", "/hero", { heroName, avatar });
+  if (status !== 201) return data.error || "Couldn't make your hero. Try again.";
   account.player = data;
   account.notice = "";
-  await loadGame();
+  newGame();
+  offerOpening();
+  render();
+  window.scrollTo(0, 0);
+  refreshRank(true);
   return null;
-}
-
-export async function signOut() {
-  await saveNow();
-  // An empty JSON body: the API takes writes only as JSON (sameOriginWrites in server/index.ts).
-  await api("POST", "/logout", {});
-  account.player = null;
-  showWelcome();
 }
 
 /* ---------- the account page ---------- */
-/** Returns an error to show, or null. */
-export async function changePassword(current, next) {
-  const { status, data } = await api("PUT", "/password", { current, next });
-  if (status !== 204) return data.error || "Couldn't change the password.";
-  account.player.mustChangePassword = false;
-  return null;
-}
-
-export async function deleteAccount(password) {
-  const { status, data } = await api("DELETE", "/account", { password });
-  if (status !== 204) return data.error || "Couldn't delete the account.";
-  account.player = null;
-  showWelcome("Your account and your game are gone. Farewell, hero.");
+/** Deletes the hero with the game and its place in the Hall of Fame. Returns an error, or null. */
+export async function deleteHero() {
+  const { status, data } = await api("DELETE", "/hero");
+  if (status !== 204) return data.error || "Couldn't delete your hero.";
+  showCreate("Your hero and your game are gone. Farewell, hero.");
+  window.scrollTo(0, 0);
   return null;
 }
 
@@ -219,7 +233,7 @@ export async function startOver(heroName, avatar) {
 }
 
 /* ---------- the ranking ---------- */
-/** The public ranking, by "fame" or "level": { rows, you }, or null if it couldn't be loaded. */
+/** The ranking, by "fame" or "level": { rows, you }, or null if it couldn't be loaded. */
 export async function fetchRanking(by) {
   await saveNow(); // so the player's own row is up to date
   const { status, data } = await api("GET", "/ranking?by=" + by);
