@@ -4,6 +4,8 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+## 4.0.0 — 2026-12-05
+
 - **Major:** Saga signs in through Heimdall, like the other modules. Opening Saga without a Heimdall session sends you to Heimdall's sign-in, and back. Saga's own usernames, passwords and invite codes are gone, and nothing in Saga is public any more: the Hall of Fame too needs you to be signed in.
 - **Major:** Every player starts over. The first start of this version deletes every player, hero and saved game, with the invite codes. On your first visit you make a new hero: a name of your choosing, now up to 40 letters (_Prefsbs, Destroyer of Delayed Tasks_), and a look.
 - **Minor:** The Hall of Fame lists every hero, with or without habits, and shows only the hero's name, never who plays it. Removing a user from Heimdall deletes their hero and game the next time Saga starts, as in every module.

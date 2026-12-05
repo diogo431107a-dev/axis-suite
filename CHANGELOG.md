@@ -4,6 +4,29 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.279 — 2026-12-05
+
+Saga 4.0.0: Saga signs in through Heimdall like every module, and nothing in it is public any more. Invite codes and Saga's own passwords are gone. Every player starts over: on their first visit they make a hero, whose name (up to 40 letters) is all the Hall of Fame shows, and the Hall of Fame lists every hero. Heimdall 0.0.35: Bifrost lists Habits Saga among the modules. **By hand, optional:** before installing Saga, `sudo node /opt/saga/dist/server/admin.js players` shows who will lose their game.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.35  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 4.0.0   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.66  |
+
 ## 0.0.276 — 2026-12-05
 
 Saga 3.0.1: **Sign out** now really ends the session, so reloading the page no longer signs you back in. Saga's code is split into smaller files by topic, with nothing changed in play. Nothing by hand.
