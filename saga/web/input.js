@@ -1,5 +1,4 @@
 import {
-  BT,
   askMember,
   decide,
   doFlee,
@@ -14,49 +13,35 @@ import {
 } from "./battle.js";
 import { TUNE } from "./data.js";
 import { openInn } from "./inn.js";
-import { play, setVolume } from "./sound.js";
 import { account, changePassword, deleteAccount, enter, signOut, startOver } from "./net.js";
+import { applyItem, buyItem, skipTier } from "./rules/camp.js";
+import { addLog, isWiped, partyUnits } from "./rules/core.js";
+import { applyDamage, chooseAngel, defeatEnemy, gameOver } from "./rules/fight.js";
 import {
   addHabit,
-  addLog,
-  addTask,
-  addVice,
-  applyDamage,
   benchMember,
-  buyItem,
-  chooseAngel,
-  defeatEnemy,
-  gameOver,
-  isWiped,
   joinParty,
-  logVice,
-  partyUnits,
   removeHabit,
-  removeTask,
-  removeVice,
   renameHabit,
   setHabitNote,
-  skipTier,
   swapMember,
-  applyItem,
-} from "./rules.js";
-import {
-  app,
-  busyInBattle,
-  closePicker,
-  go,
-  inBattle,
-  modal,
-  openPicker,
-  render,
-  renderModal,
-  showRanking,
-  state,
-} from "./views.js";
+} from "./rules/roster.js";
+import { addTask, removeTask } from "./rules/spells.js";
+import { addVice, logVice, removeVice } from "./rules/vices.js";
+import { BT } from "./scene.js";
+import { play, setVolume } from "./sound.js";
+import { state } from "./state.js";
+import { app, go, modal, render } from "./views.js";
+import { showRanking } from "./views/fame.js";
+import { inBattle } from "./views/parts.js";
+import { closePicker, openPicker, renderModal } from "./views/picker.js";
 
 /* =====================================================================
    INPUT
    ===================================================================== */
+// Whether a battle is playing out, when nothing new may be started.
+const busyInBattle = () => inBattle() && BT.busy;
+
 export const ACTIONS = {
   nav: (d) => go(d.view),
   fight: () => startBattle(),

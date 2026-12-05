@@ -1,5 +1,8 @@
-import { GAME_VERSION, addLog, finishSession, freshAngel, freshUi, seed, summaryOf, upgradeToDated } from "./rules.js";
-import { render, setState, state } from "./views.js";
+import { addLog } from "./rules/core.js";
+import { finishSession, summaryOf } from "./rules/progress.js";
+import { freshUi, seed, upgradeSave } from "./rules/save.js";
+import { setState, state } from "./state.js";
+import { render } from "./views.js";
 
 /* =====================================================================
    SERVER — the player's account, loading and saving the game, the ranking
@@ -7,24 +10,6 @@ import { render, setState, state } from "./views.js";
 // The signed-in player ({ username, heroName, avatar, mustChangePassword }), or null.
 // rank: the player's place by fame, for the hero sheet. notice: a message shown under the top bar.
 export const account = { player: null, rank: null, rankAt: 0, notice: "", saveFailing: false };
-
-// Steps that bring an older save up to date, by the version they upgrade from:
-// { 4: s => { … } } turns a version 4 state into version 5. Add one whenever GAME_VERSION goes up.
-const MIGRATIONS = {
-  // Companions get a note, and players who started before the story get to read it once.
-  4: (s) => {
-    s.habits.forEach((h) => {
-      h.note = "";
-    });
-    s.openingSeen = false;
-  },
-  // The Angel's place stands empty until the hero chooses who stands there.
-  5: (s) => {
-    s.angel = freshAngel();
-  },
-  // Companions and vices start keeping dates, and a vice's price now cools with time, not victories.
-  6: upgradeToDated,
-};
 
 /** Calls the API. Never throws: a network failure is { status: 0 } with an error to show. */
 export async function api(method, path, body) {
@@ -74,10 +59,7 @@ const snapshot = (s) => {
 /** The game from a save, brought up to date, with a fresh page state. */
 function adopt(save) {
   const s = save.state;
-  while (s.v < GAME_VERSION) {
-    MIGRATIONS[s.v](s);
-    s.v++;
-  }
+  upgradeSave(s);
   // A battle saved mid-way picks up where it was. One saved as the party fell goes straight to its report.
   const fell = !!(s.session && s.session.gameOver);
   if (fell) s.lastRewards = finishSession(s);

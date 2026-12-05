@@ -1,191 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { ENEMIES, SCHOOLS, TIERS, TUNE } from "./data.js";
+import { ENEMIES, TIERS, TUNE } from "../data.js";
+import { itemCount } from "./camp.js";
+import { applyStatus, attackPower, isWiped, lvOf, maxHpOf, maxMpOf, spawnEnemy } from "./core.js";
 import {
-  addHabit,
-  attemptFlee,
-  applyDamage,
-  addTask,
-  addVice,
   angelFill,
   angelHere,
-  applyStatus,
+  applyDamage,
   attack,
-  DEED,
-  attackPower,
+  attemptFlee,
   blowAgainst,
-  buyItem,
-  castSpell,
   chooseAngel,
   closeTurn,
-  countSince,
-  dayKey,
   defeatEnemy,
   defenseOf,
   endTurn,
-  finishSession,
   gameOver,
-  historyDays,
-  isWiped,
-  itemCount,
   itemsLeft,
-  joinParty,
-  logVice,
-  lvOf,
-  maxHpOf,
-  maxMpOf,
   memberGuard,
   nextToPlan,
-  removeHabit,
-  renameHabit,
-  removeVice,
-  seed,
-  spawnEnemy,
-  spellActive,
-  spellInfo,
-  startSession,
-  setHabitNote,
-  sheetAttr,
   strike,
-  summaryOf,
-  tasksPlanned,
   toPlan,
-  upgradeToDated,
-  viceNow,
-  vicePreview,
-} from "./rules.js";
-
-describe("a new game", () => {
-  it("starts with no companions, vices or tasks", () => {
-    const s = seed({ name: "Rowan", avatar: "sage" });
-    expect(s).toMatchObject({ habits: [], party: [], vices: [], tasks: [], hero: { name: "Rowan", gold: 80 } });
-    expect(summaryOf(s)).toEqual({ level: 1, fame: 0, front: 0, dragonKills: 0, dragonKinds: 0, loops: 0, habits: 0 });
-  });
-});
-
-describe("the ranking's summary", () => {
-  it("counts fame, the road and the kinds of dragon slain", () => {
-    const s = seed();
-    const h = addHabit(s, { name: "Pilates", attr: "body" });
-    joinParty(s, h.id);
-    defeatEnemy(s);
-    expect(summaryOf(s)).toMatchObject({ fame: 1, front: 1, habits: 1 });
-    const dragon = ENEMIES.find((e) => e.tier === 8);
-    s.defeated[dragon.key] = 2;
-    expect(summaryOf(s).dragonKinds).toBe(1);
-  });
-});
-
-describe("deleting", () => {
-  it("takes a companion out of the party and its points off the hero's sheet", () => {
-    const s = seed();
-    const a = addHabit(s, { name: "Pilates", attr: "body" });
-    const b = addHabit(s, { name: "Guitar", attr: "craft" });
-    joinParty(s, a.id);
-    joinParty(s, b.id);
-    expect(sheetAttr(s, "craft")).toBe(3);
-    removeHabit(s, b.id);
-    expect(s.party).toEqual([a.id]);
-    expect(s.habits.map((h) => h.name)).toEqual(["Pilates"]);
-    expect(sheetAttr(s, "craft")).toBe(0);
-  });
-
-  it("keeps the points a vice already took", () => {
-    const s = seed();
-    addHabit(s, { name: "Pilates", attr: "body" });
-    const v = addVice(s, { name: "Smoking", attr: "body", cost: 15, drain: 2 });
-    logVice(s, v.id);
-    removeVice(s, v.id);
-    expect(s.vices).toEqual([]);
-    expect(sheetAttr(s, "body")).toBe(1);
-  });
-});
-
-describe("a companion's name", () => {
-  it("can't be one already in use, case and spaces ignored", () => {
-    const s = seed();
-    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
-    expect(addHabit(s, { name: " pilates ", attr: "craft" })).toBeNull();
-    expect(s.habits.length).toBe(1);
-    expect(addHabit(s, { name: "Pilates at home", attr: "body" })).toBeTruthy();
-  });
-
-  it("is free again once its companion is deleted", () => {
-    const s = seed();
-    const h = addHabit(s, { name: "Pilates", attr: "body" });
-    removeHabit(s, h.id);
-    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
-  });
-
-  it("has at most nameMax letters", () => {
-    const s = seed();
-    const h = addHabit(s, { name: "x".repeat(TUNE.nameMax + 5), attr: "body" });
-    expect(h.name.length).toBe(TUNE.nameMax);
-  });
-});
-
-describe("renaming a companion", () => {
-  const two = () => {
-    const s = seed();
-    const a = addHabit(s, { name: "Pilates", attr: "body" });
-    const b = addHabit(s, { name: "Guitar", attr: "craft" });
-    joinParty(s, a.id);
-    a.xp = 40;
-    return { s, a, b };
-  };
-
-  it("changes only the name, and the log says so", () => {
-    const { s, a } = two();
-    expect(renameHabit(s, a.id, "  Morning pilates ")).toBe(a);
-    expect(a).toMatchObject({ id: "h1", name: "Morning pilates", xp: 40 });
-    expect(s.party).toEqual([a.id]);
-    expect(s.log[0].text).toBe("Pilates is now called Morning pilates.");
-  });
-
-  it("refuses an empty name, or one another companion has", () => {
-    const { s, a } = two();
-    expect(renameHabit(s, a.id, "   ")).toBe("empty");
-    expect(renameHabit(s, a.id, " gUITAR ")).toBe("taken");
-    expect(a.name).toBe("Pilates");
-  });
-
-  it("can change only the capitals of its own name", () => {
-    const { s, a } = two();
-    expect(renameHabit(s, a.id, "PILATES")).toBe(a);
-    expect(a.name).toBe("PILATES");
-  });
-
-  it("changes nothing and logs nothing for the same name", () => {
-    const { s, a } = two();
-    const lines = s.log.length;
-    expect(renameHabit(s, a.id, "Pilates ")).toBe(a);
-    expect(s.log.length).toBe(lines);
-  });
-
-  it("lets companions from older saves that share a name take new ones", () => {
-    const { s, a, b } = two();
-    b.name = "Pilates";
-    expect(renameHabit(s, b.id, "Guitar")).toBe(b);
-    expect(renameHabit(s, a.id, "Pilates at home")).toBe(a);
-  });
-
-  it("frees the old name", () => {
-    const { s, a } = two();
-    renameHabit(s, a.id, "Yoga");
-    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
-  });
-});
-
-describe("a companion's note", () => {
-  it("starts empty, is trimmed and has a limit", () => {
-    const s = seed();
-    const h = addHabit(s, { name: "Pilates", attr: "body" });
-    expect(h.note).toBe("");
-    setHabitNote(s, h.id, "  Twice a week counts.  ");
-    expect(h.note).toBe("Twice a week counts.");
-    setHabitNote(s, h.id, "x".repeat(TUNE.noteMax + 10));
-    expect(h.note.length).toBe(TUNE.noteMax);
-  });
-});
+} from "./fight.js";
+import { finishSession, startSession } from "./progress.js";
+import { addHabit, joinParty } from "./roster.js";
+import { seed } from "./save.js";
+import { DEED, addTask, castSpell, tasksPlanned } from "./spells.js";
 
 describe("the road", () => {
   it("tells of a region when the party first reaches it", () => {
@@ -203,94 +42,6 @@ describe("the road", () => {
     expect(s.loops).toBe(1);
     expect(s.enemy.star).toBe(1);
     expect(s.log[0].text).toContain("the rats are bigger");
-  });
-});
-
-describe("a vice's name", () => {
-  it("can't be one another vice has, case and spaces ignored", () => {
-    const s = seed();
-    expect(addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 })).toBeTruthy();
-    expect(addVice(s, { name: " SMOKING ", attr: "mind", cost: 5, drain: 1 })).toBeNull();
-    expect(s.vices.length).toBe(1);
-  });
-
-  it("is free again once its vice is deleted, and may match a companion's", () => {
-    const s = seed();
-    const v = addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 });
-    removeVice(s, v.id);
-    expect(addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 })).toBeTruthy();
-    addHabit(s, { name: "Doomscrolling", attr: "mind" });
-    expect(addVice(s, { name: "Doomscrolling", attr: "mind", cost: 10, drain: 2 })).toBeTruthy();
-  });
-});
-
-describe("logging a vice", () => {
-  it("says beforehand what it will take", () => {
-    const s = seed();
-    addHabit(s, { name: "Pilates", attr: "body" });
-    const v = addVice(s, { name: "Smoking", attr: "body", cost: 15, drain: 2 });
-    expect(vicePreview(s, v)).toEqual({ drain: 2, cost: 15, canPay: true });
-    s.hero.gold = 0;
-    expect(vicePreview(s, v).canPay).toBe(false);
-    const r = logVice(s, v.id, () => 0);
-    expect(r.drained).toBe(2);
-    expect(r.paid).toBe(0);
-  });
-});
-
-describe("dated history", () => {
-  const T = new Date(2026, 10, 14, 20, 0).getTime();
-  it("keeps the day of every check-in, and the Angel's extra attack is not one", () => {
-    const s = seed();
-    const h = addHabit(s, { name: "Pilates", attr: "body" });
-    joinParty(s, h.id);
-    h.days["2020-01-01"] = 3;
-    attack(s, h.id, () => 0.5, T);
-    expect(h.days).toEqual({ [dayKey(T)]: 1 });
-    expect(h.lastAt).toBe(T);
-    endTurn(s, () => 0.5);
-    Object.assign(s.angel, { who: "lunaria", left: 3 });
-    attack(s, h.id, () => 0.5, T + 60000);
-    expect(h.days[dayKey(T)]).toBe(2);
-    expect(historyDays(h.days)).toEqual([{ day: dayKey(T), n: 2 }]);
-    expect(countSince(h.days, 7, T + 6 * 86400000)).toBe(2);
-    expect(countSince(h.days, 7, T + 7 * 86400000)).toBe(0);
-  });
-
-  it("brings older saves up to date without inventing dates", () => {
-    const s = seed();
-    const h = addHabit(s, { name: "Pilates", attr: "body" });
-    const v = addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 });
-    delete h.days;
-    delete h.lastAt;
-    delete v.times;
-    v.heat = 3;
-    upgradeToDated(s);
-    expect(h).toMatchObject({ days: {}, lastAt: null });
-    expect(v.times).toEqual([]);
-    expect(v).not.toHaveProperty("heat");
-  });
-});
-
-describe("a vice repeated", () => {
-  const T = new Date(2026, 10, 14, 20, 0).getTime(),
-    D = 86400000;
-  it("costs more for each tithe in the last 7 days, and only time cools it", () => {
-    const s = seed();
-    s.hero.gold = 1000;
-    addHabit(s, { name: "Pilates", attr: "body" }).xp = 2000;
-    const v = addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 });
-    expect(viceNow(v, T)).toEqual({ cost: 10, drain: 2 });
-    logVice(s, v.id, () => 0.5, T);
-    expect(viceNow(v, T)).toEqual({ cost: 13, drain: 3 });
-    const r = logVice(s, v.id, () => 0.5, T + D);
-    expect(r.paid).toBe(13);
-    expect(viceNow(v, T + D).cost).toBe(16);
-    defeatEnemy(s, () => 0.5);
-    expect(viceNow(v, T + D).cost).toBe(16);
-    expect(viceNow(v, T + 7 * D).cost).toBe(13);
-    expect(viceNow(v, T + 8 * D)).toEqual({ cost: 10, drain: 2 });
-    expect(v.count).toBe(2);
   });
 });
 
@@ -582,119 +333,6 @@ describe("the party falls", () => {
   });
 });
 
-describe("a deed as a spell", () => {
-  const ready = (attr = "vitality") => {
-    const s = seed();
-    const u = addHabit(s, { name: "Sleep", attr });
-    joinParty(s, u.id);
-    return { s, u };
-  };
-
-  it("needs no task, costs MP and counts the habit and the cast", () => {
-    const { s, u } = ready();
-    u.hp = 10;
-    const now = new Date(2026, 11, 4, 9).getTime();
-    const mp = u.mp;
-    const res = castSpell(s, u.id, DEED, () => 0.5, now);
-    expect(res).toBeTruthy();
-    expect(u.mp).toBeLessThan(mp);
-    expect(u.checkins).toBe(1);
-    expect(u.casts).toBe(1);
-    expect(u.days).toEqual({ [dayKey(now)]: 1 });
-    expect(u.hp).toBeGreaterThan(10);
-    expect(s.angel.deeds).toBe(1);
-  });
-
-  it("can't be cast twice in a turn, or without the MP", () => {
-    const { s, u } = ready();
-    expect(castSpell(s, u.id, DEED)).toBeTruthy();
-    expect(castSpell(s, u.id, DEED)).toBeNull();
-    endTurn(s, () => 0.5);
-    u.hp = maxHpOf(u);
-    u.mp = 0;
-    expect(castSpell(s, u.id, DEED)).toBeNull();
-  });
-
-  it("leaves a task cast as it was: the task is done and the habit is not counted", () => {
-    const { s, u } = ready("body");
-    const t = addTask(s, { name: "Move the sofa", school: "force" });
-    castSpell(s, u.id, t.id, () => 0.5);
-    expect(t.done).toBe(true);
-    expect(u.checkins).toBe(0);
-    expect(u.casts).toBe(1);
-  });
-});
-
-describe("a spell explains itself", () => {
-  const quiet = () => 0.5;
-  const ready = (attr) => {
-    const s = seed();
-    const u = addHabit(s, { name: "Habit", attr });
-    joinParty(s, u.id);
-    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === "frost-giant"));
-    s.enemy.hp = s.enemy.maxHp = 1e6;
-    return { s, u };
-  };
-
-  it("says what its own school does, and when", () => {
-    const { s, u } = ready("body");
-    const i = spellInfo(s, u);
-    expect(i.school).toBe("force");
-    expect(i.when).toBe("now");
-    expect(i.does).toBe(SCHOOLS.force.does);
-    expect(spellInfo(s, ready("order").u).when).toBe("turn");
-    expect(spellInfo(s, ready("mind").u).when).toBe("foe");
-  });
-
-  it("gives Force's damage as a cast would deal it", () => {
-    const { s, u } = ready("body");
-    const said = Number(spellInfo(s, u).now.match(/About (\d+) damage/)[1]);
-    const dealt = castSpell(s, u.id, DEED, quiet).dmg;
-    expect(Math.abs(said - dealt)).toBeLessThanOrEqual(1);
-  });
-
-  it("grows at the next level", () => {
-    const num = (t) => Number(t.match(/(\d+)/)[1]);
-    for (const attr of ["body", "vitality", "mind", "craft", "order", "resolve"]) {
-      const { s, u } = ready(attr);
-      expect(num(spellInfo(s, u, 5).now)).toBeGreaterThan(num(spellInfo(s, u, 1).now));
-    }
-  });
-
-  it("keeps Charm's odds in words", () => {
-    const { s, u } = ready("charisma");
-    expect(spellInfo(s, u).now).not.toMatch(/\d/);
-  });
-
-  it("knows Ward and Anthem last only the turn they were cast", () => {
-    for (const [attr, sc] of [
-      ["order", "ward"],
-      ["craft", "anthem"],
-    ]) {
-      const { s, u } = ready(attr);
-      expect(spellActive(s, sc)).toBe(false);
-      castSpell(s, u.id, DEED, quiet);
-      expect(spellActive(s, sc)).toBe(true);
-      expect(spellInfo(s, u).active).toBe(true);
-      endTurn(s, quiet);
-      expect(spellActive(s, sc)).toBe(false);
-    }
-  });
-
-  it("knows Insight and Charm wait on the foe until its turn uses them up", () => {
-    for (const [attr, sc] of [
-      ["mind", "insight"],
-      ["charisma", "charm"],
-    ]) {
-      const { s, u } = ready(attr);
-      castSpell(s, u.id, DEED, () => 0); // a sure charm
-      expect(spellActive(s, sc)).toBe(true);
-      endTurn(s, quiet);
-      expect(spellActive(s, sc)).toBe(false);
-    }
-  });
-});
-
 describe("the battle log", () => {
   const quiet = () => 0.5;
   const ready = (attr, foe = "frost-giant") => {
@@ -794,17 +432,6 @@ describe("a blow against a foe's defense", () => {
     const p1 = attackPower(u);
     u.xp = 1e4;
     expect(attackPower(u) / p1).toBeGreaterThan(10);
-  });
-});
-
-describe("the shop", () => {
-  it("sells a Phoenix Feather for 72 gold", () => {
-    const s = seed();
-    s.hero.gold = 72;
-    const n = s.bag.feather;
-    expect(buyItem(s, "feather")).toBe(true);
-    expect(s.bag.feather).toBe(n + 1);
-    expect(s.hero.gold).toBe(0);
   });
 });
 
