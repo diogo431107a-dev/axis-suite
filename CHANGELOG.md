@@ -4,7 +4,30 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.289 — 2026-12-05
+
+Heimdall 0.0.38: tiers of access. Every account is on a tier that decides which modules it may open: Tier 1 has every module but Valhalla 2, Tier 2 has none of its own yet, Tier 3 adds Valhalla 2, and Admin has everything. diro is Admin, everyone else Tier 1. Bifrost shows your tier and grays out the modules outside it, with an **Upgrade** button to a new upgrade page (free during the launch promotion; upgrading from it is coming soon). Valhalla 2 0.0.68: only Tier 3 and Admin accounts can open it; anyone else's data is kept. **By hand:** install Heimdall, then reinstall Valhalla 2; until then Valhalla 2 still lets everyone in.
+
 - Development only: files have LF line endings in every checkout, Windows included, so `pnpm check` passes on Windows too. Nothing changes on a server.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.38  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 4.2.0   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.68  |
 
 ## 0.0.285 — 2026-12-05
 

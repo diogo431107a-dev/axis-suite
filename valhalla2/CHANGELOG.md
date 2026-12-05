@@ -4,6 +4,8 @@ What changed in Valhalla 2, newest first. Each version is tagged in git as `valh
 
 ## Unreleased
 
+## 0.0.68 — 2026-12-05
+
 - Only accounts on Tier 3 or Admin can open Valhalla 2. Anyone else is taken to Heimdall's upgrade page. Their companions, chats and memory are kept, and come back if their tier is raised.
 
 ## 0.0.66 — 2026-11-28

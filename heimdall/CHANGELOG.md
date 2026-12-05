@@ -4,6 +4,8 @@ What changed in Heimdall, newest first. Each version is tagged in git as `heimda
 
 ## Unreleased
 
+## 0.0.38 — 2026-12-05
+
 - **Tiers of access.** Every account is on a tier that decides which modules it may open: Tier 1 has every module but Valhalla 2, Tier 2 has none of its own yet, Tier 3 adds Valhalla 2, and Admin has everything. Higher tiers include the lower ones. diro is Admin; prefsbs, odin, freya and john are on Tier 1, so prefsbs can no longer open Valhalla 2 (their data in it is kept). A tier is changed in `server/users.ts`, like a password; it applies right after Heimdall is reinstalled, without signing anyone out.
 - Bifrost shows your tier at the top, then the modules you can open, then the ones your tier doesn't include, grayed out, each with an **Upgrade** button.
 - A new upgrade page lists the tiers above yours and what they open, free during the launch promotion. Upgrading isn't possible from it yet: it says **Coming soon**.
