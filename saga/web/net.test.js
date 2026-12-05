@@ -30,11 +30,11 @@ describe("starting", () => {
   it("asks a signed-in player without a hero to make one", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json(200, { accountUrl: "https://heimdall.example", hero: null })),
+      vi.fn(async () => json(200, { username: "prefsbs", hero: null })),
     );
     await boot();
     expect(account.player).toBe(null);
-    expect(account.accountUrl).toBe("https://heimdall.example");
+    expect(account.username).toBe("prefsbs");
     expect(game.state.ui.view).toBe("welcome");
   });
 });

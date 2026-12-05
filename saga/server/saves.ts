@@ -97,11 +97,6 @@ export function createSaves(db: DatabaseSync, now: () => number = Date.now) {
     return { ok: false, current };
   }
 
-  /** Forgets the player's game, for starting over. The hero stays, renamed by the caller. */
-  function clear(playerId: number) {
-    db.prepare("DELETE FROM saves WHERE player_id = ?").run(playerId);
-  }
-
   /**
    * The best players by fame (ties by level) or by level (ties by fame); on a full tie, whoever
    * made their hero first. Every hero is listed, with or without habits. With `playerId`, that
@@ -146,7 +141,7 @@ export function createSaves(db: DatabaseSync, now: () => number = Date.now) {
     return { rows: all.filter((r) => r.rank <= RANKING_SIZE), you: all.find((r) => r.you) ?? null };
   }
 
-  return { load, save, clear, ranking };
+  return { load, save, ranking };
 }
 
 export type Saves = ReturnType<typeof createSaves>;

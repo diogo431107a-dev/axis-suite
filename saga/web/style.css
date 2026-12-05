@@ -185,10 +185,6 @@ button {
   cursor: pointer;
   line-height: 1.2;
 }
-a.btn {
-  display: inline-block;
-  text-decoration: none;
-}
 .btn:hover:not(:disabled) {
   background: var(--bg-2);
 }

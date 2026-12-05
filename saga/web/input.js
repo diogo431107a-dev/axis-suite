@@ -13,7 +13,7 @@ import {
 } from "./battle.js";
 import { TUNE } from "./data.js";
 import { openInn } from "./inn.js";
-import { account, createHero, deleteHero, startOver } from "./net.js";
+import { account, createHero, startOver } from "./net.js";
 import { applyItem, buyItem, skipTier } from "./rules/camp.js";
 import { addLog, isWiped, partyUnits } from "./rules/core.js";
 import { applyDamage, chooseAngel, defeatEnemy, gameOver } from "./rules/fight.js";
@@ -278,13 +278,18 @@ export const ACTIONS = {
   newCharacter: () => {
     state.ui.confirmReset = true;
     render();
-    const n = document.getElementById("h-name");
-    if (n) n.focus();
   },
   cancelReset: () => {
     state.ui.confirmReset = false;
     render();
   },
+  // Starting over opens the hero screen. The game stays as it is until Begin.
+  startOver: () => {
+    go("startover");
+    const n = document.getElementById("c-hero");
+    if (n) n.focus();
+  },
+  keepGame: () => go("account"),
   firstHabit: () => {
     state.ui.adding = true;
     state.ui.filter = "all";
@@ -322,13 +327,7 @@ app.addEventListener("change", (e) => {
 const ACCOUNT_FORMS = {
   "create-hero-form": (v) => createHero(v.heroName, v.avatar || "knight"),
   "hero-form": (v) => startOver(v.heroName, v.avatar || "knight"),
-  "delete-form": (v) =>
-    sameName(v.heroName, account.player.heroName)
-      ? deleteHero()
-      : Promise.resolve(`Type ${account.player.heroName} exactly, to show you mean it.`),
 };
-// The hero's name as typed to confirm a deletion: case and extra spaces don't matter.
-const sameName = (typed, name) => String(typed).replace(/\s+/g, " ").trim().toLowerCase() === name.toLowerCase();
 async function submitAccountForm(f) {
   const values = Object.fromEntries(new FormData(f));
   const button = f.querySelector("button[type=submit]");

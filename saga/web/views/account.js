@@ -4,10 +4,11 @@ import { volume } from "../sound.js";
 import { state } from "../state.js";
 import { esc, noticeBar } from "./parts.js";
 
-// The first visit's hero creation, the page for when Saga can't load, and the Account page.
-// Signing in and out is Heimdall's.
+// The hero screen (the first visit, and starting over), the page for when Saga can't load, and the
+// Account page. Signing in and out is Heimdall's, and so is removing a player: there is no deleting
+// a hero here.
 
-// The hero looks to pick from, for the first hero and for starting over.
+// The hero looks to pick from.
 function avatarPicker(pick) {
   return `<fieldset class="field" style="border:0;padding:0;margin:0">
     <span>Choose your look</span>
@@ -17,7 +18,7 @@ function avatarPicker(pick) {
     ).join("")}</div>
   </fieldset>`;
 }
-// The name field, for the first hero and for starting over.
+// The hero's name.
 function heroNameField(id, label, value = "") {
   return `<div class="field">
     <label for="${id}">${label} <span class="hint-inline">(up to ${HERO_NAME_MAX} letters, in the Hall of Fame)</span></label>
@@ -25,24 +26,34 @@ function heroNameField(id, label, value = "") {
   </div>`;
 }
 
-// A signed-in player's first visit: they name their hero. Errors are written into the form's
+// The hero screen. On a player's first visit they name their hero; starting over, a new hero takes
+// the old one's place, and the old game stays until Begin. Errors are written into the form's
 // .form-err in place, so what was typed stays.
-export function welcomeView() {
+function heroScreen(again) {
+  const p = account.player;
   return `<main class="welcome">
     <h1 class="welcome-title">HABITS<br>SAGA</h1>
     <p class="welcome-intro">Every habit you keep calls a companion out of the dark. Every deed done is a blow against the Dragon's brood. Who will lead them?</p>
     ${noticeBar()}
     <section class="win">
-      <form id="create-hero-form" class="welcome-form" autocomplete="off">
-        <p class="page-sub">Choose the name the Hall of Fame will remember. It is all anyone else sees of you here.</p>
-        ${heroNameField("c-hero", "Hero name")}
-        ${avatarPicker("knight")}
+      <form id="${again ? "hero-form" : "create-hero-form"}" class="welcome-form" autocomplete="off">
+        <p class="page-sub">${
+          again
+            ? `A new hero starts from nothing: every companion, vice, task, item, foe and point of fame goes. The new hero takes ${esc(p.heroName)}'s place in the Hall of Fame.`
+            : "Choose the name the Hall of Fame will remember. It is all anyone else sees of you here."
+        }</p>
+        ${heroNameField("c-hero", "Hero name", again ? p.heroName : "")}
+        ${avatarPicker(again ? p.avatar : "knight")}
         <span class="form-err" role="alert"></span>
-        <button type="submit" class="btn primary">Begin</button>
+        <div class="form-actions">${
+          again ? '<button type="button" class="btn" data-action="keepGame">Keep my game</button>' : ""
+        }<button type="submit" class="btn primary">Begin</button></div>
       </form>
     </section>
   </main>`;
 }
+export const welcomeView = () => heroScreen(false);
+export const startOverView = () => heroScreen(true);
 
 // Saga couldn't be reached, or the game couldn't be loaded.
 export function troubleView() {
@@ -59,9 +70,8 @@ export function accountView() {
     <div class="page-head">
       <div>
         <h1 class="page-title">Account</h1>
-        <p class="page-sub">Your hero, ${esc(p.heroName)}, is the name the Hall of Fame shows. Your game is saved on the server as you play, so you can carry on from any device.</p>
+        <p class="page-sub">You play as <b>${esc(account.username)}</b>, your account in the suite. Only you see it: the Hall of Fame knows you as ${esc(p.heroName)}. Your game is saved on the server as you play, so you can carry on from any device.</p>
       </div>
-      <a class="btn" href="${esc(account.accountUrl)}" title="Your account and sign-in, in Heimdall">Sign-in and sign out</a>
     </div>
     <section class="win">
       <h2 class="sect">Sound</h2>
@@ -73,28 +83,12 @@ export function accountView() {
       <h2 class="sect">Start over</h2>
       ${
         state.ui.confirmReset
-          ? `<form id="hero-form" class="welcome-form" autocomplete="off">
-          <p class="page-sub">A new hero starts from nothing: every companion, vice, task, item, foe and point of fame goes.</p>
-          ${heroNameField("h-name", "New hero name", p.heroName)}
-          ${avatarPicker(p.avatar)}
-          <div class="form-actions"><span class="form-err" role="alert"></span>
-            <button type="button" class="btn" data-action="cancelReset">Keep my game</button>
-            <button type="submit" class="btn danger">Start over</button></div>
-        </form>`
+          ? `<div class="inn-row"><p class="inn-text">Every companion, vice, task, item, foe and point of fame goes, and a new hero takes ${esc(p.heroName)}'s place in the Hall of Fame. Next you choose the new hero's name and look; until you press Begin, nothing is lost.</p>
+          <div class="form-actions"><button class="btn small" data-action="cancelReset">Keep my game</button>
+          <button class="btn small danger" data-action="startOver">Start over</button></div></div>`
           : `<div class="inn-row"><p class="inn-text">Leave this game behind and begin again with a new hero.</p>
-          <button class="btn small danger" data-action="newCharacter">New character</button></div>`
+          <button class="btn small danger" data-action="newCharacter">Start over</button></div>`
       }
-    </section>
-    <section class="win">
-      <h2 class="sect">Delete your hero</h2>
-      <form id="delete-form" class="welcome-form" autocomplete="off">
-        <p class="page-sub">Deletes your hero, your game and your place in the Hall of Fame, for good. Your Heimdall account stays, and you can make a new hero.</p>
-        <div class="field">
-          <label for="d-name">Type your hero's name to confirm</label>
-          <input class="text-in" id="d-name" name="heroName" required autocomplete="off" spellcheck="false">
-        </div>
-        <div class="form-actions"><span class="form-err" role="alert"></span><button type="submit" class="btn danger">Delete my hero</button></div>
-      </form>
     </section>
   </main>`;
 }

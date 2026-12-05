@@ -61,11 +61,11 @@ function fail(res: Response, err: unknown) {
   throw err;
 }
 
-// Who is signed in, as far as Saga cares: their hero, or null before they have made one, and where
-// they manage (and close) their session.
+// Who is signed in: their own Heimdall username, for their Account page, and their hero, or null
+// before they have made one.
 app.get("/api/me", (req, res) => {
   const hero = heroes.heroOf(owner(req));
-  res.json({ accountUrl: auth.publicUrl, hero: hero && heroView(hero) });
+  res.json({ username: owner(req), hero: hero && heroView(hero) });
 });
 
 // The first visit: the player names their hero.
@@ -80,22 +80,14 @@ app.post("/api/hero", (req, res) => {
   }
 });
 
-// Starting over: a new name and look (the page clears the game next).
+// Starting over: a new hero, with a new name and look, takes the player's place, and the game goes.
+// There is no deleting a hero: it goes only when its owner is removed from Heimdall.
 app.put("/api/hero", (req, res) => {
   const { heroName, avatar } = (req.body ?? {}) as { heroName?: unknown; avatar?: unknown };
   try {
-    res.json(heroView(heroes.setHero(owner(req), heroName, avatar)));
-  } catch (err) {
-    fail(res, err);
-  }
-});
-
-// The hero goes, with the game and the place in the Hall of Fame. The Heimdall account stays.
-app.delete("/api/hero", (req, res) => {
-  try {
-    heroes.deleteHero(owner(req));
-    console.log(`${owner(req)} deleted their hero`);
-    res.status(204).end();
+    const hero = heroes.startOver(owner(req), heroName, avatar);
+    console.log(`${owner(req)} started over as ${hero.heroName}`);
+    res.json(heroView(hero));
   } catch (err) {
     fail(res, err);
   }
@@ -146,14 +138,6 @@ app.put("/api/save", (req, res) => {
   res.status(409).json({ error: "This game was saved from somewhere else", ...withHero(result.current, hero) });
 });
 
-// Starting over: the saved game goes, the hero stays.
-app.delete("/api/save", (req, res) => {
-  const hero = requireHero(req, res);
-  if (!hero) return;
-  saves.clear(hero.id);
-  res.status(204).end();
-});
-
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
@@ -185,16 +169,6 @@ app.post("/admin/rename-hero", (req, res) => {
   try {
     const { owner, name } = req.body as { owner: string; name: string };
     res.json(heroView(heroes.renameHero(String(owner), name)));
-  } catch (err) {
-    fail(res, err);
-  }
-});
-app.post("/admin/remove", (req, res) => {
-  try {
-    const { owner } = req.body as { owner: string };
-    heroes.deleteHero(String(owner));
-    console.log(`The owner removed the hero of ${owner}`);
-    res.status(204).end();
   } catch (err) {
     fail(res, err);
   }
