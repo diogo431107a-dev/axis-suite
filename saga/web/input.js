@@ -36,6 +36,7 @@ import {
   removeHabit,
   removeTask,
   removeVice,
+  renameHabit,
   setHabitNote,
   skipTier,
   swapMember,
@@ -174,12 +175,27 @@ export const ACTIONS = {
   },
   editNote: (d) => {
     state.ui.noteFor = d.id;
+    state.ui.renameFor = null;
     render();
     const n = document.querySelector("#note-form textarea");
     if (n) n.focus();
   },
   cancelNote: () => {
     state.ui.noteFor = null;
+    render();
+  },
+  rename: (d) => {
+    state.ui.renameFor = d.id;
+    state.ui.noteFor = null;
+    render();
+    const n = document.querySelector("#rename-form input");
+    if (n) {
+      n.focus();
+      n.select();
+    }
+  },
+  cancelRename: () => {
+    state.ui.renameFor = null;
     render();
   },
   openItems: (d) => {
@@ -376,6 +392,17 @@ app.addEventListener("submit", (e) => {
     setHabitNote(state, f.dataset.id, f.elements.note.value);
     state.ui.noteFor = null;
     render();
+    return;
+  }
+  if (f.id === "rename-form") {
+    const name = f.elements.name.value.trim();
+    const r = renameHabit(state, f.dataset.id, name);
+    if (r === "empty") showFormErr(f, "Give it a name first.");
+    else if (r === "taken") showFormErr(f, `${name} already walks with you. Choose another name.`);
+    else {
+      state.ui.renameFor = null;
+      render();
+    }
     return;
   }
   const name = f.elements.name.value.trim();

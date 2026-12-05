@@ -97,7 +97,7 @@ The hero has no powers of their own. The sheet sums up your companions: every le
 
 Call a companion on the Roster, and your habit becomes one. Each companion needs a name of its own, so the battle log can tell them apart. Up to five fight in the party at once, and the rest wait on the bench. A new companion joins the party if there is room, and waits on the bench if not. Only the party can act, and only those who fight share in the rewards.
 
-Each companion's card says when you last did its habit, and has three small buttons. **Note** keeps your own words on the habit: why you keep it, what counts as doing it, what the goal is now. **Skills** shows its mastery, spell and flee levels. **History** shows how many times you did it in the last 7 and 30 days and in all, and each day you did it, newest first.
+Each companion's card says when you last did its habit, and has four small buttons. **Note** keeps your own words on the habit: why you keep it, what counts as doing it, what the goal is now. **Rename** gives it a new name, under the same rules as a new companion's; it keeps everything else, and the Chronicle notes the change while its older lines keep the old name. **Skills** shows its mastery, spell and flee levels. **History** shows how many times you did it in the last 7 and 30 days and in all, and each day you did it, newest first.
 
 Choose your five according to what you are working on now, not what you wish you were. Swap them whenever your focus changes.
 

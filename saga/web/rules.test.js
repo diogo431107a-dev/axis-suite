@@ -34,6 +34,7 @@ import {
   maxMpOf,
   memberGuard,
   removeHabit,
+  renameHabit,
   removeVice,
   seed,
   spawnEnemy,
@@ -108,6 +109,64 @@ describe("a companion's name", () => {
     const s = seed();
     const h = addHabit(s, { name: "Pilates", attr: "body" });
     removeHabit(s, h.id);
+    expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
+  });
+
+  it("has at most nameMax letters", () => {
+    const s = seed();
+    const h = addHabit(s, { name: "x".repeat(TUNE.nameMax + 5), attr: "body" });
+    expect(h.name.length).toBe(TUNE.nameMax);
+  });
+});
+
+describe("renaming a companion", () => {
+  const two = () => {
+    const s = seed();
+    const a = addHabit(s, { name: "Pilates", attr: "body" });
+    const b = addHabit(s, { name: "Guitar", attr: "craft" });
+    joinParty(s, a.id);
+    a.xp = 40;
+    return { s, a, b };
+  };
+
+  it("changes only the name, and the log says so", () => {
+    const { s, a } = two();
+    expect(renameHabit(s, a.id, "  Morning pilates ")).toBe(a);
+    expect(a).toMatchObject({ id: "h1", name: "Morning pilates", xp: 40 });
+    expect(s.party).toEqual([a.id]);
+    expect(s.log[0].text).toBe("Pilates is now called Morning pilates.");
+  });
+
+  it("refuses an empty name, or one another companion has", () => {
+    const { s, a } = two();
+    expect(renameHabit(s, a.id, "   ")).toBe("empty");
+    expect(renameHabit(s, a.id, " gUITAR ")).toBe("taken");
+    expect(a.name).toBe("Pilates");
+  });
+
+  it("can change only the capitals of its own name", () => {
+    const { s, a } = two();
+    expect(renameHabit(s, a.id, "PILATES")).toBe(a);
+    expect(a.name).toBe("PILATES");
+  });
+
+  it("changes nothing and logs nothing for the same name", () => {
+    const { s, a } = two();
+    const lines = s.log.length;
+    expect(renameHabit(s, a.id, "Pilates ")).toBe(a);
+    expect(s.log.length).toBe(lines);
+  });
+
+  it("lets companions from older saves that share a name take new ones", () => {
+    const { s, a, b } = two();
+    b.name = "Pilates";
+    expect(renameHabit(s, b.id, "Guitar")).toBe(b);
+    expect(renameHabit(s, a.id, "Pilates at home")).toBe(a);
+  });
+
+  it("frees the old name", () => {
+    const { s, a } = two();
+    renameHabit(s, a.id, "Yoga");
     expect(addHabit(s, { name: "Pilates", attr: "body" })).toBeTruthy();
   });
 });

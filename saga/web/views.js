@@ -410,7 +410,7 @@ export function compCard(h) {
     <div class="comp-top">
       <canvas class="px" data-sprite="comp:${h.id}" data-s="3"></canvas>
       <div class="comp-id">
-        <h3 class="comp-name">${esc(h.name)}</h3>
+        ${s.ui.renameFor === h.id ? renameForm(h) : `<h3 class="comp-name">${esc(h.name)}</h3>`}
         <div class="comp-meta"><span class="attr-chip">${a.icon} +${pointsOf(h)} ${a.name}</span><span>${a.cls}</span></div>
         <div class="lvline"><span>LV ${l.level}</span>${bar(pct(l.into, l.need), a.color, "thin")}<span>${l.into}/${l.need}</span></div>
         <div class="lvline"><span>HP</span>${hpBar(h)}<span>${h.hp}/${maxHpOf(h)}</span></div>
@@ -431,7 +431,7 @@ export function compCard(h) {
         : ""
     }
     ${s.ui.historyOpen[h.id] ? historyBox(h.days, h.checkins) : ""}
-    <div class="comp-foot"><span class="foot-note">${statusNote(s, h)}</span><button class="btn small" data-action="editNote" data-id="${h.id}">Note</button><button class="btn small" data-action="toggleSkills" data-id="${h.id}" aria-expanded="${!!s.ui.skillsOpen[h.id]}">Skills</button><button class="btn small" data-action="toggleHistory" data-id="${h.id}" aria-expanded="${!!s.ui.historyOpen[h.id]}">History</button>${
+    <div class="comp-foot"><span class="foot-note">${statusNote(s, h)}</span><button class="btn small" data-action="editNote" data-id="${h.id}">Note</button><button class="btn small" data-action="rename" data-id="${h.id}">Rename</button><button class="btn small" data-action="toggleSkills" data-id="${h.id}" aria-expanded="${!!s.ui.skillsOpen[h.id]}">Skills</button><button class="btn small" data-action="toggleHistory" data-id="${h.id}" aria-expanded="${!!s.ui.historyOpen[h.id]}">History</button>${
       inParty
         ? `<button class="btn small" data-action="bench" data-id="${h.id}">Bench</button>`
         : `<button class="btn small primary" data-action="join" data-id="${h.id}">Join party</button>`
@@ -450,6 +450,14 @@ export function noteForm(h) {
     <textarea class="text-in" name="note" rows="3" maxlength="${TUNE.noteMax}" aria-label="Note on ${esc(h.name)}" placeholder="Why this habit? What counts as doing it? What is the goal now?">${esc(h.note)}</textarea>
     <div class="swap-list"><button type="submit" class="btn small primary">Save</button>
     <button type="button" class="btn small" data-action="cancelNote">Cancel</button></div>
+  </form>`;
+}
+// A new name for a companion, in place of its name on the card.
+export function renameForm(h) {
+  return `<form id="rename-form" class="rename-form" data-id="${h.id}" autocomplete="off">
+    <input class="text-in" name="name" maxlength="${TUNE.nameMax}" value="${esc(h.name)}" aria-label="New name for ${esc(h.name)}">
+    <div class="form-actions"><button type="submit" class="btn small primary">Save</button>
+    <button type="button" class="btn small" data-action="cancelRename">Cancel</button></div>
   </form>`;
 }
 export function viceCard(v) {
@@ -509,7 +517,7 @@ export function addForm() {
     <form id="add-form" class="add-form" autocomplete="off">
       <div class="field full">
         <label for="f-name">Habit</label>
-        <input class="text-in" id="f-name" name="name" maxlength="40" placeholder="e.g. Stretch before bed">
+        <input class="text-in" id="f-name" name="name" maxlength="${TUNE.nameMax}"placeholder="e.g. Stretch before bed">
       </div>
       <fieldset class="field full" style="border:0;padding:0;margin:0">
         <span>What it trains <button type="button" class="linkish" data-action="help">What do these mean?</button></span>
@@ -1271,6 +1279,7 @@ export function go(view) {
   state.ui.view = view;
   state.ui.swapFor = null;
   state.ui.noteFor = null;
+  state.ui.renameFor = null;
   state.ui.picker = null;
   state.ui.formErr = "";
   state.ui.confirmReset = false;

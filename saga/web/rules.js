@@ -1054,16 +1054,33 @@ export function newHabit(id, name, attr, xp = 0, checkins = 0) {
   return h;
 }
 // Two companions can't share a name (case ignored), or the log couldn't tell them apart.
-export const nameTaken = (s, name) => {
+// exceptId leaves one companion out, so it can change only the capitals of its own name.
+export const nameTaken = (s, name, exceptId) => {
   const n = String(name).trim().toLowerCase();
-  return s.habits.some((h) => h.name.trim().toLowerCase() === n);
+  return s.habits.some((h) => h.id !== exceptId && h.name.trim().toLowerCase() === n);
 };
+const cleanName = (name) => String(name).trim().slice(0, TUNE.nameMax).trim();
 // Returns null when the name is already taken.
 export function addHabit(s, { name, attr }) {
+  name = cleanName(name);
   if (nameTaken(s, name)) return null;
   const h = newHabit("h" + s.nextId++, name, attr);
   s.habits.push(h);
   addLog(s, `${name} answers, and walks with you as a ${ATTR[attr].cls}.`);
+  return h;
+}
+// A new name for a companion; nothing else about it changes. Returns "empty" or "taken" when it
+// can't have it, else the companion. The log notes the change; older lines keep the old name.
+export function renameHabit(s, id, name) {
+  const h = findHabit(s, id);
+  if (!h) return null;
+  name = cleanName(name);
+  if (!name) return "empty";
+  if (name === h.name) return h;
+  if (nameTaken(s, name, id)) return "taken";
+  const old = h.name;
+  h.name = name;
+  addLog(s, `${old} is now called ${name}.`);
   return h;
 }
 // A companion's note: why this habit, what counts as doing it, what the current goal is.
@@ -1186,6 +1203,7 @@ export function freshUi(view = "camp") {
     addingVice: false,
     swapFor: null,
     noteFor: null,
+    renameFor: null,
     skillsOpen: {},
     historyOpen: {},
     chronicleAll: false,

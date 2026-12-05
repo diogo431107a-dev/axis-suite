@@ -812,6 +812,20 @@ button {
 .note-form textarea {
   resize: vertical;
 }
+.rename-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rename-form .form-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rename-form .form-err {
+  flex-basis: 100%;
+  font-size: 14px;
+}
 .skills {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
