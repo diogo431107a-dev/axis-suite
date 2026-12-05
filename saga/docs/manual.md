@@ -103,14 +103,19 @@ Choose your five according to what you are working on now, not what you wish you
 
 ### A turn of battle
 
-Each companion gets one action per turn:
+A turn has two parts. First you plan: the game asks each companion who can act, in party order, what it will do. A box in the companion's colour shows who is being asked. Nothing happens yet, so you can change your mind.
 
-- **Attack** when you've just done its habit.
-- **Spell** when you've just finished one of its school's tasks. It costs MP and takes the task off the list. A habit you've just done can also be cast as its school's spell instead of an attack. It costs MP and counts the habit as done.
-- **Item** to use something from the bag on a party member.
-- **Guard** to take half damage until the turn ends.
+- **Attack** (A) when you've just done its habit.
+- **Spell** (S) when you've just finished one of its school's tasks. It costs MP and takes the task off the list. A habit you've just done can also be cast as its school's spell instead of an attack. It costs MP and counts the habit as done.
+- **Item** (I) to use something from the bag on a party member.
+- **Guard** (G) to take half damage until the turn ends.
+- **Skip** (Space) to do nothing this turn.
 
-**Keys 1 to 5** attack with each party member. When nobody can act, or you press End turn, the foe takes its turn. Then the next turn begins.
+Spell and Item open a list: the arrow keys move through it, **Enter** picks, **Escape** closes it. **P** and **N** go back to the previous companion and on to the next, to see or change what was decided. **Keys 1 to 5**, or a click on a companion, jump to that one. Two companions can't plan to use the last of an item, or to cast the same task.
+
+When every companion who can act has a decision, the turn plays out on its own. **Enter** (or End turn) plays it out sooner, and whoever has no decision does nothing. The decisions play out in party order, then the foe takes its turn, and the battle log shows what the turn did. Then the next turn is planned. A companion knocked out on the way, by a counter or a burn, loses its decision.
+
+**Run** (R) is for the whole party, at once: the turn's plan is dropped.
 
 Do the habit first, and then attack. If you did it twice, you still only get one attack per turn. End the turn and take the next one.
 
@@ -262,7 +267,9 @@ Engagement against a foe carries over if you flee and come back, and when the wh
 
 A foe's move multiplies the damage unit by its size (small ×0.6, medium ×1, large ×1.6, heavy ×2.2) and varies by ±20%. Each star on the road adds 50% to a foe's HP, damage and XP. Each star also adds one more full share of gold and fame.
 
-Counters land right after a foe is hit, if it survives. Some foes have them, and all bosses except the first do.
+Counters land right after a foe is hit, if it survives, as the turn plays out. Some foes have them, and all bosses except the first do.
+
+**Gathering strength.** Giants, dragons and every boss from tier II on spend every third of their turns gathering strength instead of attacking. Their next attack lands 2.5 times as hard. A CHARGING chip on the foe's plate shows it, so you can plan for it: Guard, Ward and Insight shave the blow as usual, and a Charm that lands takes the turn and the gathered strength with it.
 
 | Move        | Hits                 | Size   |
 | ----------- | -------------------- | ------ |

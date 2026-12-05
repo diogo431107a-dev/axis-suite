@@ -19,6 +19,7 @@ Items tagged #review or #approved in the owner's notes, and what the owner asked
 | 8     | Angel mode                            | Done     | Needs the lore; tuned against today's combat numbers     |
 | 9     | Falls, feathers and deed spells       | Done     | Asked for by the owner with phases 6 and 7               |
 | 10    | Spells explain themselves             | Done     | Deed spells made spells an everyday choice               |
+| 11    | Planned turns and charging foes       | Done     | Asked for by the owner                                   |
 
 ## Done
 
@@ -109,6 +110,16 @@ Asked for by the owner while trying it:
 
 - **The battle log has every change to HP:** spell damage, who took what from the foe's attack, poison, heals from Mend, Purge and Lunaria, and the full HP of a new level. Hits come before the counters and knockouts they cause.
 - **Only a fall costs XP.** A knockout alone costs nothing, so a win or an escape loses no XP. When the whole party falls, each companion in it loses the XP a knockout used to cost (`koPenalty`, from `gameOver`). This replaces phase 9's "each knockout still costs its XP".
+
+### Phase 11: Planned turns and charging foes
+
+Asked for by the owner: a turn like a classic turn-based RPG's.
+
+- **Planning, then execution.** The game asks each companion that can act what it will do, in party order: A Attack, S Spell, I Item, G Guard, Space Skip, P and N to go back and forth, 1 to 5 to jump, Enter to end the turn, R to run; in the Spell and Item lists, the arrow keys and Enter. A box in the companion's colour shows who is asked, and a pointer floats above it on the stage. Each decision shows as a chip on its row. Nothing happens until the turn plays out.
+- **The turn plays out** when everyone has a decision, or on Enter: the decisions in party order with their animations, then the foe. Counters still land right after the hit that caused them. The battle log updates once, when the turn is over.
+- **Run** stays a party action, at once, and drops the plan.
+- **Foes that gather strength:** giants, dragons and every boss from tier II on spend every third of their turns gathering strength, and their next attack lands 2.5× as hard (`TUNE.charge`). A CHARGING chip shows it. Charm takes the turn and the strength with it. The simulation (`tools/balance.js`) shows almost no change in the tiers; a charging turn deals nothing, and many fights end before the blow.
+- The plan lives only in the page (`state.ui.plan`), so the saved game is unchanged.
 
 ## Rejected
 

@@ -55,6 +55,10 @@ export const SFX = {
   ],
   heal: [n("triangle", "G5", 0, 130, 0.4), n("triangle", "C6", 120, 280, 0.4)],
   guard: [slide("square", 1250, 1150, 0, 80, 0.12), slide("triangle", 2500, 2500, 0, 220, 0.25)],
+  // a decision made while planning the turn: a short, quiet blip
+  pick: [n("square", "E6", 0, 45, 0.1)],
+  // a foe gathering its strength: a low growl rising
+  charge: [slide("sawtooth", 70, 220, 0, 700, 0.22), slide("noise", 300, 1400, 0, 700, 0.18)],
   flee: [
     n("square", "C5", 0, 50, 0.15),
     n("square", "E5", 50, 50, 0.15),

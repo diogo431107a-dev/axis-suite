@@ -174,6 +174,7 @@ export function gameOver(s) {
   const e = s.enemy;
   e.insight = null;
   e.charmed = null;
+  e.charged = false;
   Object.assign(s.angel, { deeds: 0, dealt: 0 });
   const lost = partyUnits(s).map((u) => ({ id: u.id, name: u.name, xp: koPenalty(u) }));
   const paid = lost.filter((l) => l.xp);
@@ -320,7 +321,19 @@ export function spawnEnemy(index) {
   const def = ENEMIES[index % ENEMIES.length];
   const star = Math.floor(index / ENEMIES.length);
   const maxHp = Math.round(def.hp * (1 + TUNE.enemyHp.perStar * star));
-  return { index, key: def.key, star, maxHp, hp: maxHp, eng: {}, firstHit: null, insight: null, charmed: null };
+  return {
+    index,
+    key: def.key,
+    star,
+    maxHp,
+    hp: maxHp,
+    eng: {},
+    firstHit: null,
+    insight: null,
+    charmed: null,
+    turns: 0, // its own turns taken, for the rhythm of gathering strength
+    charged: false, // gathered strength: its next turn lands harder
+  };
 }
 export function foeReward(e) {
   const def = enemyDef(e),
@@ -334,15 +347,17 @@ export function enemyUnit(e) {
   const D = TUNE.enemyDmg;
   return D.base * Math.pow(D.growth, enemyDef(e).tier - 1) * (1 + D.perStar * e.star);
 }
-export function hitDamage(e, move, rng) {
-  return Math.max(1, Math.round(enemyUnit(e) * TUNE.size[move.size] * (0.8 + rng() * 0.4)));
+export function hitDamage(e, move, rng, power = 1) {
+  return Math.max(1, Math.round(enemyUnit(e) * TUNE.size[move.size] * power * (0.8 + rng() * 0.4)));
 }
+// Whether this foe ever gathers strength.
+export const canCharge = (e) => !!enemyDef(e).atk.charge;
 // One foe move landing on one member. Insight, Ward and Guard each shave damage, and whoever
-// provided the protection gets credit for what it prevented.
-export function strike(s, u, move, rng, insight) {
+// provided the protection gets credit for what it prevented. `power` is gathered strength.
+export function strike(s, u, move, rng, insight, power = 1) {
   const hits = randInt(move.hits, rng);
   let dmg = 0;
-  for (let i = 0; i < hits; i++) dmg += hitDamage(s.enemy, move, rng);
+  for (let i = 0; i < hits; i++) dmg += hitDamage(s.enemy, move, rng, power);
   const shave = (mult, by) => {
     const after = Math.max(1, Math.round(dmg * mult));
     credit(s, by, dmg - after);
@@ -370,16 +385,28 @@ export function enemyCounter(s, actor, rng) {
     return ev;
   });
 }
-// The foe's own turn, after the party's.
+// The foe's own turn, after the party's. A foe that gathers strength spends some turns on it, and
+// its next turn lands harder. Charm takes the turn and the gathered strength with it.
 export function foeTurn(s, rng) {
   const e = s.enemy;
+  e.turns = (e.turns || 0) + 1;
   if (e.charmed) {
-    const by = e.charmed;
+    const by = e.charmed,
+      lost = !!e.charged;
     e.charmed = null;
-    credit(s, by, Math.round(enemyUnit(e) * 1.5 * Math.max(1, standing(s).length)));
-    addLog(s, `${enemyName(e)} is charmed and loses its turn.`);
-    return { events: [], charmed: true };
+    e.charged = false;
+    credit(s, by, Math.round(enemyUnit(e) * (lost ? 1.5 * TUNE.charge.mult : 1.5) * Math.max(1, standing(s).length)));
+    addLog(s, `${enemyName(e)} is charmed and loses its turn${lost ? ", and the strength it gathered" : ""}.`);
+    return { events: [], charmed: true, lostCharge: lost };
   }
+  if (canCharge(e) && !e.charged && e.turns % TUNE.charge.every === 0) {
+    e.charged = true;
+    addLog(s, `${enemyName(e)} gathers its strength.`);
+    return { events: [], charmed: false, charging: true };
+  }
+  const power = e.charged ? TUNE.charge.mult : 1,
+    unleashed = !!e.charged;
+  e.charged = false;
   const insight = e.insight;
   e.insight = null;
   const atk = enemyDef(e).atk;
@@ -390,9 +417,9 @@ export function foeTurn(s, rng) {
     const alive = standing(s);
     if (!alive.length) break;
     const targets = move.target === "all" ? alive : [alive[Math.floor(rng() * alive.length)]];
-    for (const u of targets) events.push(strike(s, u, move, rng, insight));
+    for (const u of targets) events.push(strike(s, u, move, rng, insight, power));
   }
-  return { events, charmed: false };
+  return { events, charmed: false, unleashed };
 }
 // True when no one left in the party can still act this turn.
 export function turnDone(s) {
@@ -413,13 +440,13 @@ export function endTurn(s, rng = Math.random) {
   const foe = enemyName(s.enemy),
     turn = s.turn;
   const top = s.log[0];
-  const { events, charmed } = foeTurn(s, rng);
+  const { events, charmed, charging, unleashed, lostCharge } = foeTurn(s, rng);
   if (events.length) {
     const took = new Map();
     for (const e of events) took.set(e.name, (took.get(e.name) || 0) + e.dmg);
     addLog(
       s,
-      `${foe} attacks with ${events
+      `${foe} ${unleashed ? "unleashes" : "attacks with"} ${events
         .map((e) => e.move)
         .filter((m, i, a) => a.indexOf(m) === i)
         .join(", ")}: ${[...took].map(([name, dmg]) => `${name} takes ${dmg}`).join(", ")}.`,
@@ -429,9 +456,47 @@ export function endTurn(s, rng = Math.random) {
     if (at > 1) s.log.splice(at - 1, 0, s.log.shift());
   }
   const { ticks, over, regen, lost } = closeTurn(s);
-  s.lastTurn = { turn, foe, events, ticks, regen, charmed, gameOver: over, lost, dismissed: false };
+  s.lastTurn = {
+    turn,
+    foe,
+    events,
+    ticks,
+    regen,
+    charmed,
+    charging: !!charging,
+    unleashed: !!unleashed,
+    lostCharge: !!lostCharge,
+    gameOver: over,
+    lost,
+    dismissed: false,
+  };
   return s.lastTurn;
 }
+
+/* ---------- planning a turn ---------- */
+// A turn is planned first: each member who can act gets a decision ({ kind, task, item, target }),
+// and the decisions play out in party order when the turn ends. Nothing happens while planning.
+export const toPlan = (s) => partyUnits(s).filter((u) => canAct(s, u));
+// The next member after `fromId` (in party order, wrapping) who has no decision yet; null when all have one.
+export function nextToPlan(s, plans, fromId) {
+  const ids = toPlan(s).map((u) => u.id);
+  if (!ids.length) return null;
+  const start = ids.indexOf(fromId);
+  for (let k = 1; k <= ids.length; k++) {
+    const id = ids[(start + k + ids.length) % ids.length];
+    if (!plans[id]) return id;
+  }
+  return null;
+}
+// How many of an item are left once the decisions already made (other than `exceptId`'s) are counted.
+export const itemsLeft = (s, plans, key, exceptId) =>
+  (s.bag[key] || 0) -
+  Object.entries(plans).filter(([id, p]) => id !== exceptId && p.kind === "item" && p.item === key).length;
+// The tasks other members already mean to cast this turn, so no task is cast twice.
+export const tasksPlanned = (plans, exceptId) =>
+  Object.entries(plans)
+    .filter(([id, p]) => id !== exceptId && p.kind === "spell" && p.task !== DEED)
+    .map(([, p]) => p.task);
 
 /* ---------- acting ---------- */
 // Every action spends the member's turn; Burn hurts whoever acts while burning.

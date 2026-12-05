@@ -18,6 +18,7 @@ import {
   historyDays,
   isKO,
   itemCount,
+  itemsLeft,
   lvOf,
   masteryOf,
   maxHpOf,
@@ -34,6 +35,7 @@ import {
   spellCost,
   spellInfo,
   spellLvOf,
+  tasksPlanned,
   titleOf,
   titleVoice,
   travelOptions,
@@ -101,6 +103,8 @@ export function historyBox(src, total) {
 export const signed = (n) => (n < 0 ? "−" : "+") + Math.abs(n);
 export const inBattle = () => state.ui.view === "battle";
 export const busyInBattle = () => inBattle() && BT.busy;
+// The decisions made so far this turn, for the lists that must not promise the same item or task twice.
+const plannedActs = (s) => (inBattle() && s.ui.plan && s.ui.plan.turn === s.turn ? s.ui.plan.acts : {});
 export const schoolLabel = (sc) => {
   const a = ATTR[SCHOOLS[sc].attr];
   return `${a.icon} ${SCHOOLS[sc].name}`;
@@ -126,10 +130,12 @@ export function effectChips(s, u) {
     .filter(Boolean)
     .join("");
 }
-// What is waiting on the foe: Insight and Charm, until its next turn uses them up.
+// What is waiting on the foe: Insight and Charm, until its next turn uses them up, and its own gathered strength.
 export function foeChips(s) {
   const e = s.enemy;
   return [
+    e.charged &&
+      `<span class="st" style="--sc:#ff6b6b" title="Charging: its next attack lands ${TUNE.charge.mult}× as hard">CHARGING</span>`,
     e.insight &&
       boon(ATTR.mind.color, "WEAKENED", `Weakened: its next turn does ${share(1 - e.insight.mult)} less damage`),
     e.charmed && boon(ATTR.charisma.color, "CHARMED", "Charmed: it loses its next turn"),
@@ -745,15 +751,16 @@ export function battleView() {
         <h2 class="sect">Party turn <span id="turn-label">Turn ${state.turn}</span></h2>
         <div id="angel-place"></div>
         <div class="cmd-list" id="cmd-list"></div>
+        <p class="keys"><kbd>A</kbd> Attack <kbd>S</kbd> Spell <kbd>I</kbd> Item <kbd>G</kbd> Guard <kbd>Space</kbd> Skip · <kbd>P</kbd> <kbd>N</kbd> Previous, next · <kbd>Enter</kbd> End turn · <kbd>R</kbd> Run</p>
       </section>
       <section class="win blog-wrap">
         <h2 class="sect">Battle log</h2>
         <ol class="log" id="blog"></ol>
         <div class="cmd-actions">
           <button class="btn small vice" data-action="openVices" id="vice-btn">Pay the tithe</button>
-          <button class="btn small" data-action="endTurn" id="endturn-btn">End turn</button>
+          <button class="btn small" data-action="endTurn" id="endturn-btn">End turn <kbd>Enter</kbd></button>
         </div>
-        <button class="btn" data-action="flee" id="flee-btn">Run</button>
+        <button class="btn" data-action="flee" id="flee-btn">Run <kbd>R</kbd></button>
       </section>
     </div>
   </main>`;
@@ -1085,17 +1092,18 @@ export function pickerHtml() {
   } else if (p.type === "items") {
     const user = p.user && findHabit(s, p.user);
     title = inBattle() && user ? `${user.name}: use an item` : "Use an item";
-    const keys = Object.keys(ITEMS).filter((k) => s.bag[k]);
+    const left = (k) => (inBattle() && user ? itemsLeft(s, plannedActs(s), k, user.id) : s.bag[k]);
+    const keys = Object.keys(ITEMS).filter((k) => left(k) > 0);
     body =
       keys
         .map(
           (k) => `<button class="pick" data-action="pickItem" data-item="${k}">
         <canvas class="px" data-sprite="item:${k}" data-s="3"></canvas>
         <span><span class="pk-name">${ITEMS[k].name}</span><span class="pk-meta">${ITEMS[k].desc}</span></span>
-        <span class="cmd-key">×${s.bag[k]}</span></button>`,
+        <span class="cmd-key">×${left(k)}</span></button>`,
         )
         .join("") ||
-      `<p class="modal-sub">The bag is empty.${inBattle() ? "" : " The Shop sells potions, ethers, feathers and cures."}</p>`;
+      `<p class="modal-sub">${s.bag && Object.values(s.bag).some(Boolean) && inBattle() ? "Everything in the bag is already spoken for this turn." : "The bag is empty."}${inBattle() ? "" : " The Shop sells potions, ethers, feathers and cures."}</p>`;
   } else if (p.type === "target") {
     const key = p.item;
     title = ITEMS[key].name;
@@ -1120,7 +1128,8 @@ export function pickerHtml() {
       cost = spellCost(u);
     title = `${u.name}: ${SCHOOLS[sc].name} LV ${L}`;
     sub = `Costs ${cost} MP (${u.mp} left).`;
-    const tasks = openTasks(s, sc);
+    const taken = tasksPlanned(plannedActs(s), u.id);
+    const tasks = openTasks(s, sc).filter((t) => !taken.includes(t.id));
     const deed = `<button class="pick" style="--c:${ATTR[u.attr].color}" data-action="cast" data-task="${DEED}" ${u.mp < cost ? "disabled" : ""}>
         <span class="ico" aria-hidden="true">${ATTR[u.attr].icon}</span>
         <span><span class="pk-name">${esc(u.name)}, just done</span><span class="pk-meta">${u.mp < cost ? "Not enough MP." : `The deed becomes ${SCHOOLS[sc].name} instead of a blow · ${cost} MP`}</span></span>
@@ -1234,7 +1243,8 @@ export function renderModal() {
   modal.hidden = !state.ui.picker;
   if (state.ui.picker) {
     hydrate(modal);
-    const first = modal.querySelector(".pick:not(:disabled), .modal-head .btn");
+    // The first choice, so Enter picks it; Close only when there is none (Close comes first on the page).
+    const first = modal.querySelector(".pick:not(:disabled)") || modal.querySelector(".modal-head .btn");
     if (first) first.focus();
   }
 }

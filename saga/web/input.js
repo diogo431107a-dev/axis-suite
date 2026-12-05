@@ -1,18 +1,16 @@
 import {
   BT,
-  afterAction,
-  doAct,
-  doCast,
-  doEndTurn,
+  askMember,
+  decide,
   doFlee,
-  doGuard,
-  doMemberItem,
   doTravel,
-  dur,
+  planChanged,
+  planFor,
+  runTurn,
   startBattle,
+  stepAsk,
   updateBattleLog,
   updateCmd,
-  wait,
 } from "./battle.js";
 import { TUNE } from "./data.js";
 import { openInn } from "./inn.js";
@@ -40,7 +38,6 @@ import {
   setHabitNote,
   skipTier,
   swapMember,
-  turnDone,
   applyItem,
 } from "./rules.js";
 import {
@@ -63,9 +60,10 @@ import {
 export const ACTIONS = {
   nav: (d) => go(d.view),
   fight: () => startBattle(),
-  act: (d) => doAct(d.id),
-  guard: (d) => doGuard(d.id),
-  endTurn: () => doEndTurn(),
+  // In battle, a choice is a decision for the turn's plan; nothing happens until the turn plays out.
+  plan: (d) => decide(d.id, { kind: d.kind }),
+  ask: (d) => askMember(d.id),
+  endTurn: () => runTurn(),
   flee: () => doFlee(),
   toCamp: () => go("camp"),
   join: (d) => {
@@ -204,12 +202,17 @@ export const ACTIONS = {
   openSpells: (d) => {
     if (!busyInBattle()) openPicker({ type: "spells", user: d.user });
   },
-  cast: (d) => doCast(state.ui.picker.user, d.task),
+  cast: (d) => {
+    const user = state.ui.picker.user;
+    closePicker();
+    decide(user, { kind: "spell", task: d.task });
+  },
   pickItem: (d) => openPicker({ type: "target", item: d.item, user: state.ui.picker && state.ui.picker.user }),
   useOn: (d) => {
     const p = state.ui.picker;
     if (inBattle()) {
-      doMemberItem(p.user, p.item, d.id);
+      closePicker();
+      decide(p.user, { kind: "item", item: p.item, target: d.id });
       return;
     }
     if (applyItem(state, p.item, d.id)) play("heal");
@@ -241,12 +244,11 @@ export const ACTIONS = {
     updateCmd();
     updateBattleLog();
     renderModal();
-    // an ailment may leave no one able to act: the foe rolls on
-    if (turnDone(state) && !BT.busy) {
-      closePicker();
-      BT.busy = true;
-      updateCmd();
-      wait(dur(400)).then(afterAction);
+    // an ailment may leave no one able to act (the foe rolls on), or everyone left decided
+    if (!BT.busy) {
+      const before = state.ui.picker;
+      planChanged();
+      if (BT.busy && before) closePicker();
     }
   },
   newVice: () => {
@@ -454,15 +456,41 @@ function showFormErr(f, text) {
   f.elements.name.focus();
   f.elements.name.select();
 }
+// The battle's keys, for the member whose decision is asked for. 1 to 5 move the box to that member.
+const BATTLE_KEYS = {
+  a: () => planFor("attack"),
+  s: () => planFor("spell"),
+  i: () => planFor("item"),
+  g: () => planFor("guard"),
+  " ": () => planFor("skip"),
+  p: () => stepAsk(-1),
+  n: () => stepAsk(1),
+  enter: () => runTurn(),
+  r: () => doFlee(),
+};
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.ui.picker) {
     closePicker();
     return;
   }
+  // Up and down move through a list's choices; Enter picks one.
+  if (state.ui.picker && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    const picks = [...modal.querySelectorAll(".pick:not(:disabled)")];
+    if (!picks.length) return;
+    e.preventDefault();
+    const i = picks.indexOf(document.activeElement);
+    picks[(i + (e.key === "ArrowDown" ? 1 : -1) + picks.length) % picks.length].focus();
+    return;
+  }
   if (!inBattle() || state.ui.picker || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest && e.target.closest("input, textarea, select")) return;
+  const key = e.key.toLowerCase();
   const n = parseInt(e.key, 10);
-  const id = state.party[n - 1];
-  if (!(n >= 1 && n <= TUNE.partySize && id)) return;
+  const id = n >= 1 && n <= TUNE.partySize ? state.party[n - 1] : null;
+  const fn = id ? () => askMember(id) : BATTLE_KEYS[key];
+  if (!fn) return;
+  // Space and Enter would also press a focused button, and Space would scroll the page.
   e.preventDefault();
-  doAct(id);
+  if (BT.busy || e.repeat) return;
+  fn();
 });
