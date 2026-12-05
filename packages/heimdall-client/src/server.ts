@@ -17,6 +17,11 @@ export interface HeimdallOptions {
   publicUrl?: string;
   /** How long to wait for Heimdall before answering 503. Default: 5000. */
   timeoutMs?: number;
+  /**
+   * This module's name, which Heimdall checks against the user's tier. Default: $AXIS_MODULE
+   * (written by deploy/install.sh), else the package name pnpm sets when running a script.
+   */
+  module?: string;
 }
 
 type Next = (err?: unknown) => void;
@@ -37,16 +42,20 @@ export function heimdallAuth(options: HeimdallOptions = {}) {
   const internalUrl = options.internalUrl ?? process.env.HEIMDALL_INTERNAL_URL ?? "http://127.0.0.1:3000";
   const publicUrl = options.publicUrl ?? process.env.HEIMDALL_PUBLIC_URL ?? "http://127.0.0.1:3000";
   const timeoutMs = options.timeoutMs ?? 5000;
+  const moduleName = (options.module ?? process.env.AXIS_MODULE ?? process.env.npm_package_name ?? "").trim();
+  const whoami = new URL("/whoami", internalUrl);
+  if (moduleName) whoami.searchParams.set("module", moduleName);
   const users = new WeakMap<IncomingMessage, HeimdallUser>();
 
   /**
-   * Answers 401 { error, loginUrl } unless someone is signed in. Then user(req) returns them.
-   * The browser helper (./browser) turns that 401 into a trip to Heimdall's sign-in page.
+   * Answers 401 { error, loginUrl } unless someone is signed in who may use this module. Then
+   * user(req) returns them. The browser helper (./browser) turns that 401 into a trip to Heimdall,
+   * which signs them in, or shows a signed-in user without access how to get it.
    */
   const requireUser: Middleware = async (req, res, next) => {
     let r: Response;
     try {
-      r = await fetch(new URL("/whoami", internalUrl), {
+      r = await fetch(whoami, {
         headers: { cookie: req.headers.cookie ?? "" },
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -56,6 +65,11 @@ export function heimdallAuth(options: HeimdallOptions = {}) {
     }
     if (r.status === 401) {
       return sendJson(res, 401, { error: "Not signed in", loginUrl: publicUrl });
+    }
+    if (r.status === 403) {
+      // Signed in, but this module isn't in their tier. A 401 sends every module's page to
+      // Heimdall, which shows them the upgrade page instead of signing them in again.
+      return sendJson(res, 401, { error: "No access to this module", loginUrl: publicUrl, noAccess: true });
     }
     const body = r.ok ? ((await r.json().catch(() => null)) as Partial<HeimdallUser> | null) : null;
     if (typeof body?.username !== "string" || typeof body.name !== "string") {

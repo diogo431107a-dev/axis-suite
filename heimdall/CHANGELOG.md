@@ -4,6 +4,13 @@ What changed in Heimdall, newest first. Each version is tagged in git as `heimda
 
 ## Unreleased
 
+- **Tiers of access.** Every account is on a tier that decides which modules it may open: Tier 1 has every module but Valhalla 2, Tier 2 has none of its own yet, Tier 3 adds Valhalla 2, and Admin has everything. Higher tiers include the lower ones. diro is Admin; prefsbs, odin, freya and john are on Tier 1, so prefsbs can no longer open Valhalla 2 (their data in it is kept). A tier is changed in `server/users.ts`, like a password; it applies right after Heimdall is reinstalled, without signing anyone out.
+- Bifrost shows your tier at the top, then the modules you can open, then the ones your tier doesn't include, grayed out, each with an **Upgrade** button.
+- A new upgrade page lists the tiers above yours and what they open, free during the launch promotion. Upgrading isn't possible from it yet: it says **Coming soon**.
+- Heimdall's page shows your tier, with a link to the upgrade page.
+- Opening a module outside your tier, from Bifrost, its address or after signing in, takes you to the upgrade page.
+- **By hand:** after installing Heimdall, also reinstall Valhalla 2 (`sudo bash deploy/install.sh valhalla2`). Until then Valhalla 2 still lets everyone in. The other modules need nothing now; they pick the change up on their next install.
+
 ## 0.0.35 — 2026-12-05
 
 - Bifrost lists Habits Saga among the modules, now that Saga signs in through Heimdall, and counts it in your order like the others. Only Roundcube stays under "Also on this server".

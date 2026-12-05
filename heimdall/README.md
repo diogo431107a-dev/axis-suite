@@ -1,6 +1,6 @@
 # Heimdall
 
-The suite's sign-in service. Users sign in with hardcoded credentials. After signing in they see the current time and their name, can open Bifrost to go to any module, and can close the session to sign in as someone else. Three wrong attempts lock that client out for 5 minutes. The other modules ask Heimdall who is signed in, so they need no login of their own.
+The suite's sign-in service. Users sign in with hardcoded credentials. After signing in they see the current time, their name and their tier, can open Bifrost to go to any module their tier includes, and can close the session to sign in as someone else. Three wrong attempts lock that client out for 5 minutes. The other modules ask Heimdall who is signed in, so they need no login of their own.
 
 - **Stack:** TypeScript on Node's built-in `http` module, with no runtime dependencies. Caddy sits in front and handles HTTPS.
 - **Security:** passwords are stored as scrypt hashes, never in plain text. The session cookie is HttpOnly and SameSite. A strict nonce-based Content-Security-Policy is applied. Response timing is the same for known and unknown usernames, so it doesn't reveal which accounts exist. Parallel guesses can't get past the attempt limit.
@@ -8,11 +8,12 @@ The suite's sign-in service. Users sign in with hardcoded credentials. After sig
 ```
 server/
   index.ts          HTTP routes: GET /, POST /login, POST /logout, GET /bifrost, GET /bifrost/go/<module>,
-                    GET /whoami, GET /online, GET /healthz
+                    GET /upgrade, GET /whoami, GET /online, GET /healthz
   users.ts          ← the hardcoded accounts live here
   state.ts          sessions (48 h idle / 14 days, saved to disk) + 3-strikes / 5-minute lockout
-  views.ts          HTML pages (login, dashboard, Bifrost)
-  modules.ts        what Bifrost says about each module, and the link to Roundcube
+  views.ts          HTML pages (login, dashboard, Bifrost, upgrade)
+  modules.ts        what Bifrost says about each module, its tier, and the link to Roundcube
+  tiers.ts          the tiers and who may open which module
   bifrost.ts        how often each user opened each module from Bifrost, saved to disk
   password.ts       scrypt hashing
   hash-password.ts  CLI to create a hash for a new password
@@ -35,11 +36,29 @@ Open http://127.0.0.1:3000. The demo accounts are `odin` / `allfather-demo`, `fr
 
 ## Bifrost
 
-Bifrost (`/bifrost`, the **Open Bifrost** button) lists every installed module with its address, a few words on what it is, and a longer explanation on hover or behind its **?** button. Its look is its own, snowy plains under the rainbow bridge, while the rest of Heimdall stays dark. Every link opens in a new tab. Clicking a module goes through `/bifrost/go/<module>`, which counts the visit and sends the browser on, so each user's most-opened modules come first; ties are in alphabetical order. Signed out, `/bifrost` sends the browser to sign in with `?next=/bifrost`, the one address inside Heimdall that `next` may name, so signing in comes back to Bifrost.
+Bifrost (`/bifrost`, the **Open Bifrost** button) shows the user's tier, then lists every installed module their tier includes with its address, a few words on what it is, and a longer explanation on hover or behind its **?** button. Its look is its own, snowy plains under the rainbow bridge, while the rest of Heimdall stays dark. Every link opens in a new tab. Clicking a module goes through `/bifrost/go/<module>`, which counts the visit and sends the browser on, so each user's most-opened modules come first; ties are in alphabetical order. Signed out, `/bifrost` sends the browser to sign in with `?next=/bifrost`, the one address inside Heimdall that `next` may name, so signing in comes back to Bifrost.
 
+- **Outside the tier:** below them, under "Not in your tier", the modules the user's tier doesn't include, grayed out, with the tier each needs and an **Upgrade** button to `/upgrade?module=<module>`. They aren't links, and `/bifrost/go/<module>` sends to the upgrade page for them.
 - **Which modules, at what address:** the `RETURN_ORIGIN_<MODULE>` variables the installer gives Heimdall, so only installed modules appear. A module not described in `server/modules.ts` is listed under its plain name.
 - **The counts:** `bifrost.json` next to the sessions (`/var/lib/heimdall/` on a server), per user. A removed user's counts are dropped when Heimdall starts. Deleting the file only resets everyone's order.
 - **Also on this server:** Roundcube, the webmail, which has a sign-in of its own, at the address written in `server/modules.ts`. It is not counted.
+
+## Tiers
+
+Every user is on a tier, which decides the modules they may open. Heimdall alone decides it: the modules never learn a user's tier, only whether that user may use them.
+
+| Tier   | Modules                                 |
+| ------ | --------------------------------------- |
+| Tier 1 | every module except Valhalla 2          |
+| Tier 2 | Tier 1's, and none of its own yet       |
+| Tier 3 | Tier 2's, and Valhalla 2                |
+| Admin  | every module, including admin-only ones |
+
+- **Higher tiers include the lower ones.** A module's tier is the lowest one that opens it, the `tier` of its entry in `server/modules.ts`. A module with no entry there is Tier 1. A module of the Admin tier is hidden from everyone else, not grayed out, and non-admins never see the Admin tier named.
+- **A user's tier** is the `tier` of their entry in `server/users.ts`, given when the account is made. To change it, edit it and redeploy Heimdall, as for a password. It applies on the user's next request, without signing them out. Lowering a tier deletes nothing: the modules keep the user's data, and it is there again if the tier is raised.
+- **Admin is for good.** An admin is never moved to another tier.
+- **The upgrade page** (`/upgrade`, from Bifrost, the dashboard, or a module the user can't open) lists the tiers above theirs and the modules each opens, marked free during the launch promotion. Upgrading from it isn't possible yet. All tier rules are in `server/tiers.ts`; `effectiveTier()` is where time-limited upgrades will be added, so that they end, and the user goes back to their tier, by themselves.
+- **How a module refuses someone:** see `/whoami?module=` under _The contract with other modules_. The module's page then sends the browser here, and Heimdall shows the upgrade page instead of the sign-in page. Signing in, or `/?next=` while signed in, also goes to the upgrade page when `next` is a module outside the user's tier.
 
 ## Users and passwords
 
@@ -51,7 +70,7 @@ The accounts are part of the code, in `server/users.ts`, so replace the demo one
    pnpm --filter heimdall hash-password
    ```
 
-2. Edit `server/users.ts`: each user is a `{ username, name, passwordHash }` object.
+2. Edit `server/users.ts`: each user is a `{ username, name, passwordHash, tier }` object (see _Tiers_).
 3. Commit and push, then on the server: `cd ~/axis-suite && git pull && sudo bash deploy/install.sh heimdall`.
 
 After the redeploy, **that user is asked to log in again on every device**. Everyone else stays logged in. Removing or renaming a user ends their sessions the same way. Changing only the display `name` does not. Nobody is locked out by the change, and the service restart clears any lockouts in progress.
@@ -100,7 +119,7 @@ Environment variables. On a server, `deploy/install.sh` writes them to `/etc/axi
 
 Modules use [`@axis-suite/heimdall-client`](../packages/heimdall-client/README.md) rather than talking to these endpoints themselves. Change the two together.
 
-- **`GET /whoami`** returns `200 {"username","name","expiresAt"}` for the session in the request's `heimdall_sid` cookie, or `401`. A module's server forwards the browser's `Cookie` header here on every request, so closing a session in Heimdall signs the user out of every module immediately. Each call counts as use and restarts the session's 48-hour idle clock. `expiresAt` is when the session ends unless it is used again.
+- **`GET /whoami?module=<module>`** returns `200 {"username","name","expiresAt"}` for the session in the request's `heimdall_sid` cookie, or `401`. A module's server forwards the browser's `Cookie` header here on every request, so closing a session in Heimdall signs the user out of every module immediately. Each call counts as use and restarts the session's 48-hour idle clock. `expiresAt` is when the session ends unless it is used again. `module` is the asking module's name (`AXIS_MODULE`, which the installer writes into `/etc/axis-suite/<module>.env`). If the user's tier doesn't include it, the answer is `403 {"error":"No access","module"}`, and the call doesn't count as use. Without `module`, from a module built before tiers, there is no check, so such a module behaves as Tier 1 until its next install.
 - **`GET /online`** returns `200 {"usernames":[…]}`, every user with at least one session that hasn't ended, or `401` if the request's own cookie has no live session. Only Althing uses it, for its "online" list, asking every 15 seconds with the cookie of someone who has Althing open. It does not count as use, so it never keeps a session open.
 - **`COOKIE_DOMAIN`** makes `loggbok.example.com` receive the cookie as well as `heimdall.example.com`. Trade-off: the browser now sends it to _every_ subdomain (mail included). It stays HttpOnly, Secure and SameSite=Lax, so page scripts on those sites can't read it, but any server on a subdomain could.
 - **`/?next=<url>`**: after signing in, or right away if they already are, the user goes back to that URL if its origin is registered. A `next` from any other origin is ignored, so this can't be used as an open redirect.

@@ -171,7 +171,7 @@ if [[ ! -f $CONF_DIR/suite.env || $(<"$CONF_DIR/suite.env") != "$suite_env" ]]; 
   suite_changed=1
 fi
 printf '%s\n' "# Written by axis-suite/deploy/install.sh from deploy/modules.conf." \
-  "HOST=127.0.0.1" "PORT=$PORT" "PUBLIC_URL=$URL" >"$CONF_DIR/$MODULE.env"
+  "AXIS_MODULE=$MODULE" "HOST=127.0.0.1" "PORT=$PORT" "PUBLIC_URL=$URL" >"$CONF_DIR/$MODULE.env"
 chmod 644 "$CONF_DIR/suite.env" "$CONF_DIR/$MODULE.env"
 
 # A module whose unit loads $CONF_DIR/<module>.key (LoadCredential=) gets that key on its first
