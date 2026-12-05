@@ -4,6 +4,8 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+## 4.1.0 — 2026-12-05
+
 - **Minor:** The Account page shows the Heimdall account you play as (only you see it), and no longer has a button to Heimdall: signing in and out is Heimdall's.
 - **Minor:** **Start over** takes you back to the hero screen to choose a new name and look, then the opening story and the Angel. Your new hero takes your place in the Hall of Fame, under the new name, and your old name is free for others. Until you press **Begin**, **Keep my game** leaves everything as it was.
 - **Minor:** There is no deleting your hero any more: once you have a name, you stay in the Hall of Fame. Only removing a user from Heimdall deletes their hero.
