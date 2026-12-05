@@ -7,6 +7,7 @@ export const TUNE = {
   curve: { comp: 20, mastery: 2, spell: 3, flee: 4, hero: 10 }, // flee: successful escapes led
   partySize: 5,
   noteMax: 500, // characters in a companion's note
+  nameMax: 40, // characters in a companion's name
   hp: { base: 40, perLevel: 10, scale: 30 }, // max HP = (base + perLevel × L) × (1 + L² / scale)
   mp: [6, 2], // max MP = base + per level
   pointsPerLevel: 3, // attribute points a companion carries per level

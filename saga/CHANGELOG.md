@@ -4,6 +4,7 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Minor:** A companion can be renamed: **Rename** on its card on the Roster. It keeps its levels, skills, XP and place in the party, and the new name follows the same rules as a new companion's. The Chronicle notes the change, and its older lines keep the old name.
 - **Fix:** Development only: Saga's account tests use a quick stand-in for password hashing, and the real hashing is checked once in its own test, so they run several times faster.
 
 ## 2.1.0 — 2026-12-04
