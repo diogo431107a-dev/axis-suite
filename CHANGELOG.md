@@ -4,6 +4,8 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+- Development only: a change to one module checks only that module (Heimdall and the shared parts still check everything), and Claude classifies changes to modules at 1.0.0 or later itself. Nothing changes on a server.
+
 ## 0.0.292 — 2026-12-05
 
 Valhalla 2 0.0.71: a Haiku chat no longer asks the API for a fallback model, which Haiku doesn't have. Nothing changes in what you get back.

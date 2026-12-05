@@ -33,12 +33,14 @@ The editor of choice is `vim`. When a step means editing a file by hand (e.g. `s
 
 The owner is new to Git, so Claude runs it: branches, commits, merges, and cleaning up merged branches. Explain the result in plain words. The repository is public: confirm before every push.
 
+Once the owner asks for a change, go straight through without stopping to ask: branch, change, changelog line, checks, commit, merge into `main`, delete the branch, install in WSL. Then report, and ask only before pushing.
+
 ## Versions and changelogs
 
 Each module, and the suite as a whole, has its own version and `CHANGELOG.md` (see "Versions and changelogs" in the README).
 
 - Every change adds a line to its module's changelog under **Unreleased** before it is merged into `main`. Write it for the owner, not for a programmer: what they will notice, and **By hand:** before any step they must take besides the installer.
-- **Remind the owner to classify.** For a module at 1.0.0 or later (Yggdrasil), ask the owner before merging whether the change is **Major**, **Minor** or a **Fix**, with a suggestion and why, and start its changelog line with that word. A module still at 0.0.N needs no classification.
+- **Classify it yourself.** For a module at 1.0.0 or later (Yggdrasil, Urd, Saga, Fafnir), choose whether the change is **Major**, **Minor** or a **Fix**, start its changelog line with that word, and say which and why when reporting. The owner may overrule it before the release. A module still at 0.0.N needs no classification.
 - A version is made only when the owner deploys, in one release commit:
   - A module at 0.0.N: N = `git rev-list --count --no-merges main -- <module>` plus one (the release commit), counted just before it.
   - A module at 1.0.0 or later: the largest kind in **Unreleased** decides (Major → x+1.0.0, Minor → x.y+1.0, Fix → x.y.z+1). Say which version it will be, and why, before tagging.
@@ -49,4 +51,11 @@ Each module, and the suite as a whole, has its own version and `CHANGELOG.md` (s
 
 ## Before committing
 
-`pnpm check` and `pnpm build` from the root. Every checkout has LF line endings, Windows included (`.gitattributes`), so write files with LF.
+Check only what the change can affect. Modules are independent, so a change to one doesn't need the others tested.
+
+- **Always**, from the root: `pnpm exec prettier --check .` and `pnpm exec oxlint` (seconds).
+- **A change inside one module:** that module only: `pnpm --filter <module> typecheck`, `pnpm --filter <module> test`, `pnpm --filter <module> build`.
+- **A change to Heimdall, `packages/`, `deploy/`, the shared root config or `pnpm-lock.yaml`:** everything: `pnpm check` and `pnpm build`. Every module depends on these.
+- **A release commit** (only changelogs and version numbers): `pnpm exec prettier --check` on the files it changes.
+
+Every checkout has LF line endings, Windows included (`.gitattributes`), so write files with LF.

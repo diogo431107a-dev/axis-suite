@@ -264,7 +264,7 @@ Each module has its own version, kept in its `package.json`, and its own `CHANGE
 git rev-list --count --no-merges main -- loggbok
 ```
 
-**Once the owner declares a module's development map complete, it becomes 1.0.0** (Yggdrasil did on 2026-10-13). From then on, each change is classified by the owner when it is merged, and a new version raises the number for the largest kind among its changes:
+**Once the owner declares a module's development map complete, it becomes 1.0.0** (Yggdrasil did on 2026-10-13). From then on, each change is classified when it is merged (by Claude, which the owner may overrule before the release), and a new version raises the number for the largest kind among its changes:
 
 | Kind      | Meaning                                         | Example       |
 | --------- | ----------------------------------------------- | ------------- |
