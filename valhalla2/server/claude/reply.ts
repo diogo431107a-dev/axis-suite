@@ -1,13 +1,14 @@
 // A chat reply: the request, streamed back as it is written, and what is stored of it.
 import type Anthropic from "@anthropic-ai/sdk";
-import type {
-  Attempt,
-  ContentBlock,
-  Provider,
-  ReplyDetails,
-  Settings,
-  StreamEvent,
-  TurnUsage,
+import {
+  hasFallback,
+  type Attempt,
+  type ContentBlock,
+  type Provider,
+  type ReplyDetails,
+  type Settings,
+  type StreamEvent,
+  type TurnUsage,
 } from "../../shared/protocol.ts";
 import type { SystemBlock } from "../prompt.ts";
 import { client, FALLBACK_BETA, thinking, THINKING_BINDING_BETA } from "./client.ts";
@@ -31,10 +32,11 @@ export function requestFor(
   };
   if (system.length > 0) request.system = system;
   if (settings.stopSequences.length > 0) request.stop_sequences = settings.stopSequences;
-  if (settings.fallbacks) {
+  if (settings.fallbacks && hasFallback(settings.model)) {
     // On a policy decline the API re-runs this same request on a fallback model, inside the same
     // call, chosen by category. Valhalla 2 adds no filter either way; this only decides whether a
-    // declined turn gets a second chance before it comes back to you.
+    // declined turn gets a second chance before it comes back to you. Haiku has no fallback, so
+    // its requests leave the parameter out rather than ask for something that never happens.
     request.betas = [THINKING_BINDING_BETA, FALLBACK_BETA];
     request.fallbacks = "default";
   }
