@@ -27,12 +27,14 @@ import {
   historyDays,
   isWiped,
   itemCount,
+  itemsLeft,
   joinParty,
   logVice,
   lvOf,
   maxHpOf,
   maxMpOf,
   memberGuard,
+  nextToPlan,
   removeHabit,
   renameHabit,
   removeVice,
@@ -45,6 +47,8 @@ import {
   sheetAttr,
   strike,
   summaryOf,
+  tasksPlanned,
+  toPlan,
   upgradeToDated,
   viceNow,
   vicePreview,
@@ -801,5 +805,147 @@ describe("the shop", () => {
     expect(buyItem(s, "feather")).toBe(true);
     expect(s.bag.feather).toBe(n + 1);
     expect(s.hero.gold).toBe(0);
+  });
+});
+
+describe("a foe that gathers strength", () => {
+  const quiet = () => 0.5;
+  const ready = (foe = "frost-giant", n = 1) => {
+    const s = seed();
+    const units = [];
+    for (let i = 0; i < n; i++) {
+      const u = addHabit(s, { name: "Habit " + i, attr: "body" });
+      joinParty(s, u.id);
+      u.xp = 1e5; // tough enough to stand through a few turns
+      u.hp = maxHpOf(u);
+      units.push(u);
+    }
+    s.enemy = spawnEnemy(ENEMIES.findIndex((e) => e.key === foe));
+    s.enemy.hp = s.enemy.maxHp = 1e6;
+    return { s, u: units[0], units };
+  };
+  // The damage the party takes on a turn, with everyone healed first so no one falls.
+  const taken = (s, units) => {
+    units.forEach((u) => (u.hp = maxHpOf(u)));
+    const before = units.reduce((t, u) => t + u.hp, 0);
+    const rep = endTurn(s, quiet);
+    return { rep, dmg: before - units.reduce((t, u) => t + u.hp, 0) };
+  };
+
+  it("are the giants, the dragons and the bosses from tier II on", () => {
+    const chargers = ENEMIES.filter((e) => e.atk.charge);
+    expect(chargers.every((e) => e.base === "giant" || e.base === "dragon" || (e.idx === 5 && e.tier >= 2))).toBe(true);
+    expect(ENEMIES.filter((e) => e.base === "giant" || e.base === "dragon").every((e) => e.atk.charge)).toBe(true);
+    expect(ENEMIES.filter((e) => e.idx === 5 && e.tier >= 2).every((e) => e.atk.charge)).toBe(true);
+    expect(ENEMIES.find((e) => e.key === "pale-grub").atk.charge).toBeFalsy();
+  });
+
+  it("spends every third turn gathering strength, and the next one lands 2.5 times as hard", () => {
+    const { s, units } = ready();
+    const plain = taken(s, units).dmg;
+    taken(s, units);
+    const charging = taken(s, units);
+    expect(charging.dmg).toBe(0);
+    expect(charging.rep).toMatchObject({ charging: true, events: [] });
+    expect(s.enemy.charged).toBe(true);
+    expect(s.log.some((l) => l.text === "Frost Giant gathers its strength.")).toBe(true);
+    const hit = taken(s, units);
+    expect(hit.rep.unleashed).toBe(true);
+    expect(hit.dmg / plain).toBeCloseTo(TUNE.charge.mult, 1);
+    expect(s.enemy.charged).toBe(false);
+    expect(s.log.some((l) => l.text.startsWith("Frost Giant unleashes Slam"))).toBe(true);
+    taken(s, units);
+    expect(taken(s, units).rep.charging).toBe(true);
+  });
+
+  it("is still turned aside by a guard", () => {
+    const { s, u, units } = ready();
+    s.enemy.charged = true;
+    memberGuard(s, u.id, quiet);
+    const guarded = taken(s, units).dmg;
+    s.enemy.charged = true;
+    expect(guarded / taken(s, units).dmg).toBeCloseTo(TUNE.guardShare, 1);
+  });
+
+  it("loses the gathered strength when charmed", () => {
+    const { s, u, units } = ready();
+    s.enemy.charged = true;
+    s.enemy.charmed = u.id;
+    const r = taken(s, units);
+    expect(r.dmg).toBe(0);
+    expect(r.rep).toMatchObject({ charmed: true, lostCharge: true });
+    expect(s.enemy.charged).toBe(false);
+    expect(s.log.some((l) => l.text.endsWith("loses its turn, and the strength it gathered."))).toBe(true);
+  });
+
+  it("forgets it when the party falls", () => {
+    const { s, u } = ready();
+    s.enemy.charged = true;
+    u.hp = 0;
+    gameOver(s);
+    expect(s.enemy.charged).toBe(false);
+  });
+
+  it("is never a foe without it", () => {
+    const { s, units } = ready("cellar-rat");
+    for (let i = 0; i < 6; i++) expect(taken(s, units).dmg).toBeGreaterThan(0);
+    expect(s.enemy.charged).toBe(false);
+  });
+
+  it("works on a foe saved before it existed", () => {
+    const { s, units } = ready();
+    delete s.enemy.turns;
+    delete s.enemy.charged;
+    taken(s, units);
+    taken(s, units);
+    expect(taken(s, units).rep.charging).toBe(true);
+  });
+});
+
+describe("planning a turn", () => {
+  const ready = (n = 3) => {
+    const s = seed();
+    const units = [];
+    for (let i = 0; i < n; i++) {
+      const u = addHabit(s, { name: "Habit " + i, attr: "body" });
+      joinParty(s, u.id);
+      units.push(u);
+    }
+    return { s, units, ids: units.map((u) => u.id) };
+  };
+
+  it("asks only those who can act, in party order", () => {
+    const { s, units, ids } = ready(4);
+    units[1].hp = 0;
+    applyStatus(units[2], "freeze");
+    expect(toPlan(s).map((u) => u.id)).toEqual([ids[0], ids[3]]);
+  });
+
+  it("moves on to the next member without a decision, wrapping round", () => {
+    const { s, ids } = ready(3);
+    expect(nextToPlan(s, {}, ids[0])).toBe(ids[1]);
+    expect(nextToPlan(s, { [ids[1]]: { kind: "attack" } }, ids[0])).toBe(ids[2]);
+    expect(nextToPlan(s, { [ids[0]]: { kind: "guard" } }, ids[2])).toBe(ids[1]);
+    const all = Object.fromEntries(ids.map((id) => [id, { kind: "skip" }]));
+    expect(nextToPlan(s, all, ids[0])).toBe(null);
+    expect(nextToPlan(s, {}, null)).toBe(ids[0]);
+  });
+
+  it("can't plan an item twice when there is only one", () => {
+    const { s, ids } = ready(2);
+    s.bag.potion = 1;
+    const plans = { [ids[0]]: { kind: "item", item: "potion", target: ids[1] } };
+    expect(itemsLeft(s, plans, "potion")).toBe(0);
+    expect(itemsLeft(s, plans, "potion", ids[0])).toBe(1);
+  });
+
+  it("can't plan the same task twice, but a deed can be cast by anyone", () => {
+    const { ids } = ready(3);
+    const plans = {
+      [ids[0]]: { kind: "spell", task: "t1" },
+      [ids[1]]: { kind: "spell", task: DEED },
+    };
+    expect(tasksPlanned(plans)).toEqual(["t1"]);
+    expect(tasksPlanned(plans, ids[0])).toEqual([]);
   });
 });

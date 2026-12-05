@@ -39,6 +39,8 @@ export const TUNE = {
     cap: 0.4,
   },
   guardShare: 0.5, // damage a guarding member takes until the turn ends
+  // Foes that gather strength: every `every`th turn of theirs is spent charging, and the turn after lands × mult.
+  charge: { every: 3, mult: 2.5 },
   spell: { mpBase: 3, decay: 0.85 }, // cost = mpBase + spell level; strength fraction = 1 − decay^level
   // Tuned by simulation (tools/balance.js): tiers I–III ask about 9–10 deeds a victory with rare knockouts,
   // tiers V–VII are the hardest stretch, and a party kept long enough grows past the dragons.
@@ -365,6 +367,7 @@ export const TIERS = [
 ];
 
 // Foe moves. Turn moves land when the party's turn ends; a counter lands right after the foe is hit.
+// A foe with `charge` spends some of its turns gathering strength (TUNE.charge) instead of attacking.
 export const MOVES = {
   bite: { name: "Bite", target: "one", hits: [1, 3], size: "small" },
   savage: { name: "Savage bite", target: "one", hits: [1, 2], size: "medium" },
@@ -392,22 +395,22 @@ export const FAMILY_ATK = {
   ghost: { turn: ["sweep"] },
   skeleton: { turn: ["maul"] },
   slime: { turn: ["sweep"] },
-  giant: { turn: ["slam"] },
-  dragon: { turn: ["breath"] },
+  giant: { turn: ["slam"], charge: true },
+  dragon: { turn: ["breath"], charge: true },
 };
 // The last foe of each tier is a boss with a combination, and some dragons have their own temper.
 export const BOSS_ATK = {
   "pale-grub": { turn: ["swipe", "bite"] },
-  "cave-bear": { turn: ["savage", "swipe"], counter: "snap" },
-  "hungry-chest": { turn: ["savage", "maul"], counter: "lash" },
-  banshee: { turn: ["sweep"], counter: "storm" },
-  clockwork: { turn: ["maul", "sweep"], counter: "snap" },
-  minotaur: { turn: ["savage", "slam"], counter: "lash" },
-  chimera: { turn: ["slam", "savage"], counter: "storm" },
-  "venom-dragon": { turn: ["breath"], counter: "snap" },
-  "storm-dragon": { turn: ["breath"], counter: "storm" },
-  "shadow-dragon": { turn: ["maul", "breath"], counter: "storm" },
-  "elder-dragon": { turn: ["breath", "maul"], counter: "storm" },
+  "cave-bear": { turn: ["savage", "swipe"], counter: "snap", charge: true },
+  "hungry-chest": { turn: ["savage", "maul"], counter: "lash", charge: true },
+  banshee: { turn: ["sweep"], counter: "storm", charge: true },
+  clockwork: { turn: ["maul", "sweep"], counter: "snap", charge: true },
+  minotaur: { turn: ["savage", "slam"], counter: "lash", charge: true },
+  chimera: { turn: ["slam", "savage"], counter: "storm", charge: true },
+  "venom-dragon": { turn: ["breath"], counter: "snap", charge: true },
+  "storm-dragon": { turn: ["breath"], counter: "storm", charge: true },
+  "shadow-dragon": { turn: ["maul", "breath"], counter: "storm", charge: true },
+  "elder-dragon": { turn: ["breath", "maul"], counter: "storm", charge: true },
 };
 
 export const P = (a, b, c, e, extra) => Object.assign({ a, b, c, e }, extra || {});

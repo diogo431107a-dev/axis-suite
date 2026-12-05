@@ -1190,6 +1190,60 @@ input[type="range"] {
 .cmd-row.is-ko .px {
   filter: grayscale(1);
 }
+/* the member whose decision is being asked for: a box in its own colour */
+.cmd-row.is-asked {
+  border-color: var(--c);
+  box-shadow:
+    0 0 0 2px var(--c),
+    0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
+  cursor: default;
+}
+.cmd-row.is-asked .cmd-name::before {
+  content: "▶ ";
+  color: var(--c);
+}
+.cmd-row:not(.is-off):not(.is-asked) {
+  cursor: pointer;
+}
+/* the member acting while the turn plays out */
+.cmd-row.is-acting {
+  border-color: var(--fg);
+  background: color-mix(in srgb, var(--c) 18%, var(--bg-2));
+}
+.plan-chip {
+  display: inline-block;
+  margin: 4px 4px 0 0;
+  font-family: var(--display);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  padding: 3px 5px;
+  background: var(--c);
+  color: #1b1424;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.keys {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.9;
+}
+kbd {
+  font-family: var(--display);
+  font-size: 7px;
+  padding: 2px 4px;
+  border: 1px solid var(--edge-dim);
+  border-bottom-width: 2px;
+  background: var(--bg-2);
+  color: var(--fg);
+  white-space: nowrap;
+}
+.btn kbd {
+  margin-left: 4px;
+  opacity: 0.75;
+}
 .row-cmds {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1197,6 +1251,9 @@ input[type="range"] {
 }
 .row-cmds .btn {
   min-width: 70px;
+}
+.row-cmds .btn:last-child {
+  grid-column: 1 / -1;
 }
 .cmd-name {
   font-size: 17px;
@@ -1809,7 +1866,13 @@ input[type="range"] {
   }
   .row-cmds {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .row-cmds .btn:last-child {
+    grid-column: auto;
+  }
+  .keys {
+    display: none;
   }
   .row-cmds .btn {
     min-width: 0;

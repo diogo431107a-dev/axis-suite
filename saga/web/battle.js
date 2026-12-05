@@ -1,6 +1,8 @@
-import { ANGELS, ATTR, ENEMY_BY_KEY, SCHOOLS, STATUSES, TIERS } from "./data.js";
+import { ANGELS, ATTR, ENEMY_BY_KEY, ITEMS, SCHOOLS, STATUSES, TIERS, TUNE } from "./data.js";
 import {
+  DEED,
   actedThisTurn,
+  addLog,
   angelHere,
   attack,
   blowAgainst,
@@ -14,15 +16,18 @@ import {
   finishSession,
   hasStatus,
   isKO,
+  itemsLeft,
   lvOf,
   maxHpOf,
   maxMpOf,
   memberGuard,
   memberItem,
+  nextToPlan,
   returnToFront,
   schoolOf,
   spellLvOf,
   startSession,
+  toPlan,
   travelTo,
   turnDone,
 } from "./rules.js";
@@ -50,6 +55,7 @@ import {
   hpColor,
   inBattle,
   mpBar,
+  openPicker,
   pct,
   render,
   state,
@@ -200,6 +206,7 @@ export function drawScene(now, dt) {
   const units = state.party.map((id, i) => ({ u: findHabit(state, id), pos: FORMATION[i] })).filter((x) => x.u);
   units.sort((a, b) => a.pos[1] - b.pos[1]);
   const warded = state.ward && state.ward.turn === state.turn;
+  const asked = !BT.busy && state.ui.plan && state.ui.plan.turn === state.turn ? state.ui.plan.at : null;
   units.forEach(({ u, pos }, i) => {
     const [fx, fy] = pos;
     if (isKO(u) || BT.allDown) {
@@ -238,6 +245,18 @@ export function drawScene(now, dt) {
     g.fillRect(fx - w / 2, fy + 3, Math.max(1, Math.round((w * u.hp) / hmax)), 2);
     g.fillStyle = "#4f8ad8";
     g.fillRect(fx - w / 2, fy + 5, Math.round((w * u.mp) / mmax), 2);
+    // the one whose decision is being asked for: a pointer at its side, in its colour. The formation is
+    // stacked, so above its head would be on the companion behind.
+    if (u.id === asked) {
+      const ax = fx + 17 + (RM ? 0 : Math.round(Math.sin(now / 160))),
+        ay = fy - 16;
+      [9, 7, 5, 3, 1].forEach((ph, k) => {
+        g.fillStyle = "#1b1424";
+        g.fillRect(ax - k - 1, ay - (ph >> 1) - 1, 3, ph + 2);
+      });
+      g.fillStyle = ATTR[u.attr].color;
+      [9, 7, 5, 3, 1].forEach((ph, k) => g.fillRect(ax - k, ay - (ph >> 1), 1, ph));
+    }
   });
 
   // damage numbers
@@ -285,29 +304,48 @@ export function rowStatus(s, u) {
   if (isKO(u)) return "knocked out";
   if (hasStatus(u, "freeze")) return "frozen this turn";
   if (actedThisTurn(s, u)) return u.guardTurn === s.turn ? "guarding" : "acted this turn";
-  return `ready · about ${Math.round(blowAgainst(u, s.enemy))} damage`;
+  return `about ${Math.round(blowAgainst(u, s.enemy))} damage`;
+}
+// A decision, in a word or two, for the chip on a companion's row.
+export function planWords(s, act) {
+  if (act.kind === "attack") return "ATTACK";
+  if (act.kind === "guard") return "GUARD";
+  if (act.kind === "skip") return "SKIP";
+  if (act.kind === "spell") {
+    const t = act.task !== DEED && s.tasks.find((x) => x.id === act.task);
+    return t ? `SPELL · ${t.name}` : "SPELL · just done";
+  }
+  const to = findHabit(s, act.target);
+  return `${ITEMS[act.item].name.toUpperCase()} → ${to ? to.name : "?"}`;
 }
 export function updateCmd() {
   const list = document.getElementById("cmd-list");
   if (!list) return;
-  const s = state;
+  const s = state,
+    p = currentPlan();
   list.innerHTML =
     s.party
-      .map((id, i) => {
+      .map((id) => {
         const u = findHabit(s, id),
           a = ATTR[u.attr],
-          ko = isKO(u);
+          ko = isKO(u),
+          act = p.acts[id];
         const off = !canAct(s, u) || BT.busy;
         const sc = schoolOf(u);
-        return `<div class="cmd-row ${ko ? "is-ko" : ""} ${!canAct(s, u) ? "is-off" : ""}" style="--c:${a.color}">
+        const asked = !BT.busy && p.at === id,
+          acting = BT.busy && p.acting === id;
+        const items = Object.keys(ITEMS).some((k) => itemsLeft(s, p.acts, k, id) > 0);
+        const chip = act ? `<span class="plan-chip">${esc(planWords(s, act))}</span>` : "";
+        return `<div class="cmd-row ${ko ? "is-ko" : ""} ${!canAct(s, u) ? "is-off" : ""} ${asked ? "is-asked" : ""} ${acting ? "is-acting" : ""}" style="--c:${a.color}" data-action="ask" data-id="${id}">
       <canvas class="px" data-sprite="comp:${u.id}" data-s="2"></canvas>
       <span><span class="cmd-name">${esc(u.name)}</span><span class="cmd-meta">${a.icon} ${a.cls} · LV ${lvOf(u).level} · ${rowStatus(s, u)}</span>
-        <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${statusChips(u, effectChips(s, u))}</span>
+        <span class="cmd-bars">${hpBar(u)}<span>${u.hp}/${maxHpOf(u)}</span>${mpBar(u)}<span>${u.mp} MP</span></span>${chip}${statusChips(u, effectChips(s, u))}</span>
       <span class="row-cmds">
-        <button class="btn small primary" data-action="act" data-id="${id}" title="A deed done" ${off ? "disabled" : ""}>Attack${off ? "" : ` ${i + 1}`}</button>
-        <button class="btn small magic" data-action="openSpells" data-user="${id}" title="${SCHOOLS[sc].name} LV ${spellLvOf(u).level}" ${off ? "disabled" : ""}>Spell</button>
-        <button class="btn small" data-action="openItems" data-user="${id}" ${off || !bagCount(s) ? "disabled" : ""}>Item</button>
-        <button class="btn small" data-action="guard" data-id="${id}" ${off ? "disabled" : ""}>Guard</button>
+        <button class="btn small primary" data-action="plan" data-kind="attack" data-id="${id}" title="A deed done (A)" ${off ? "disabled" : ""}>Attack</button>
+        <button class="btn small magic" data-action="openSpells" data-user="${id}" title="${SCHOOLS[sc].name} LV ${spellLvOf(u).level} (S)" ${off ? "disabled" : ""}>Spell</button>
+        <button class="btn small" data-action="openItems" data-user="${id}" title="Item (I)" ${off || !bagCount(s) || !items ? "disabled" : ""}>Item</button>
+        <button class="btn small" data-action="plan" data-kind="guard" data-id="${id}" title="Guard (G)" ${off ? "disabled" : ""}>Guard</button>
+        <button class="btn small" data-action="plan" data-kind="skip" data-id="${id}" title="Do nothing this turn (Space)" ${off ? "disabled" : ""}>Skip</button>
       </span>
     </div>`;
       })
@@ -344,21 +382,34 @@ export async function showBanner(html, ms) {
 }
 export async function playFoeTurn(rep) {
   if (rep.charmed) {
-    await showBanner(`<b>Turn ${rep.turn}: ${esc(rep.foe)} is charmed</b>It loses its turn.`, 1200);
-  } else {
-    await tween(dur(200), (t) => {
-      BT.ex = 30 * ease(t);
+    await showBanner(
+      `<b>Turn ${rep.turn}: ${esc(rep.foe)} is charmed</b>It loses its turn${rep.lostCharge ? ", and the strength it gathered" : ""}.`,
+      1200,
+    );
+  } else if (rep.charging) {
+    play("charge");
+    await tween(dur(700), (t) => {
+      BT.ex = -6 * Math.sin(Math.PI * t);
+      BT.shake = 0.5 * Math.sin(Math.PI * t);
     });
-    if (rep.events.length) play("hurt");
+    updateCmd();
+    await showBanner(
+      `<b>Turn ${rep.turn}: ${esc(rep.foe)} gathers its strength</b>Its next attack lands ${TUNE.charge.mult}× as hard.`,
+      1500,
+    );
+  } else {
+    await tween(dur(rep.unleashed ? 320 : 200), (t) => {
+      BT.ex = (rep.unleashed ? 44 : 30) * ease(t);
+    });
+    if (rep.events.length) play(rep.unleashed ? "crit" : "hurt");
     rep.events.forEach((ev) => {
       BT.hits[ev.id] = 1;
       const p = slotPos(ev.id);
-      addFloater("-" + ev.dmg, p[0], p[1] - 40, "#ff6b6b", false);
+      addFloater("-" + ev.dmg, p[0], p[1] - 40, "#ff6b6b", rep.unleashed);
     });
     updateCmd();
-    updateBattleLog();
     await tween(dur(240), (t) => {
-      BT.ex = 30 * (1 - ease(t));
+      BT.ex = (rep.unleashed ? 44 : 30) * (1 - ease(t));
     });
   }
   if (rep.ticks.length) {
@@ -378,7 +429,7 @@ export async function playFoeTurn(rep) {
     });
     updateCmd();
   }
-  if (rep.charmed) return;
+  if (rep.charmed || rep.charging) return;
   const moves =
     rep.events
       .map((e) => e.move)
@@ -387,7 +438,7 @@ export async function playFoeTurn(rep) {
   const total = rep.events.reduce((a, e) => a + e.dmg, 0) + rep.ticks.reduce((a, k) => a + k.dmg, 0);
   const kos = rep.events.filter((e) => e.ko).length + rep.ticks.filter((k) => k.ko).length;
   await showBanner(
-    `<b>Turn ${rep.turn}: ${esc(rep.foe)} uses ${esc(moves)}</b>${total} damage${kos ? ` · ${kos} knocked out` : ""}`,
+    `<b>Turn ${rep.turn}: ${esc(rep.foe)} ${rep.unleashed ? "unleashes" : "uses"} ${esc(moves)}</b>${total} damage${kos ? ` · ${kos} knocked out` : ""}`,
     1300,
   );
 }
@@ -457,7 +508,8 @@ export async function runFoeTurn() {
   return false;
 }
 // Keeps the battle rolling: whenever no one can act (all acted, frozen or down), the foe takes its turn,
-// again and again if needed, until someone can act or the party falls.
+// again and again if needed, until someone can act or the party falls. Then the next turn is planned,
+// and the battle log shows what the turn did.
 export async function afterAction() {
   let guard = 0;
   while (inBattle() && turnDone(state) && guard++ < 20) {
@@ -467,7 +519,8 @@ export async function afterAction() {
   updateCmd();
   updateBattleLog();
 }
-// Shared ending for any action: burn, counters, victory or Game Over, then let the turn roll.
+// Shared ending for any action: burn, counters, Lunaria's extra blow. Returns true when the battle is
+// over (victory or the party's fall), which this also plays out.
 export async function resolveOutcome(id, res) {
   if (res.burn) {
     const p = slotPos(id);
@@ -487,7 +540,6 @@ export async function resolveOutcome(id, res) {
       addFloater("-" + ev.dmg, p[0], p[1] - 40, "#ff6b6b", false);
     });
     updateCmd();
-    updateBattleLog();
     await tween(dur(220), (t) => {
       BT.ex = 24 * (1 - ease(t));
     });
@@ -499,23 +551,18 @@ export async function resolveOutcome(id, res) {
     BT.flash = 1;
     addFloater(String(res.echo.dmg), ENEMY_FEET[0], foeTop(), ANGELS.lunaria.color, false);
     setPlate(BT.shown, res.echo.hpAfter);
-    updateBattleLog();
     await wait(dur(120));
     await retreat(id);
   }
-  if (res.kill) {
-    if (res.gameOver) {
-      await finishGameOver();
-      return;
-    }
-    await finishVictory(res.kill);
-    return;
-  }
   if (res.gameOver) {
     await finishGameOver();
-    return;
+    return true;
   }
-  await afterAction();
+  if (res.kill) {
+    await finishVictory(res.kill);
+    return true;
+  }
+  return false;
 }
 export async function lunge(id, reach = -40) {
   await tween(dur(230), (t) => {
@@ -528,12 +575,105 @@ export async function retreat(id, reach = -40) {
   });
   delete BT.offsets[id];
 }
-export async function doAct(id) {
-  if (BT.busy || !BT.ctx || state.ui.picker) return;
-  const res = attack(state, id);
-  if (!res) return;
+/* ---------- the turn's plan ---------- */
+// The turn being planned: whose decision is asked for (`at`), the decisions made (`acts`), and during
+// the execution, who is acting. It lives in the page only, so a reload simply starts the plan again.
+export function currentPlan() {
+  let p = state.ui.plan;
+  if (!p || p.turn !== state.turn) {
+    p = state.ui.plan = { turn: state.turn, at: null, acts: {}, acting: null };
+    p.at = nextToPlan(state, p.acts, null);
+  }
+  if (BT.busy) return p;
+  // Someone frozen or knocked out since (a tithe's ailment) has no say any more.
+  const can = toPlan(state).map((u) => u.id);
+  for (const id of Object.keys(p.acts)) if (!can.includes(id)) delete p.acts[id];
+  if (!can.includes(p.at)) p.at = nextToPlan(state, p.acts, null) ?? can[0] ?? null;
+  return p;
+}
+const canPlan = (id) => !BT.busy && inBattle() && toPlan(state).some((u) => u.id === id);
+// Records a decision and asks the next member who has none. When everyone has one, the turn plays out.
+export function decide(id, act) {
+  if (!canPlan(id)) return;
+  const p = currentPlan();
+  p.acts[id] = act;
+  play("pick");
+  const next = nextToPlan(state, p.acts, id);
+  if (next === null) {
+    runTurn();
+    return;
+  }
+  p.at = next;
+  updateCmd();
+}
+// Moves the box to a member, to make or change its decision.
+export function askMember(id) {
+  if (!canPlan(id)) return;
+  currentPlan().at = id;
+  updateCmd();
+}
+// P and N: the previous or next member who can act, without wrapping.
+export function stepAsk(dir) {
+  if (BT.busy || !inBattle()) return;
+  const ids = toPlan(state).map((u) => u.id),
+    p = currentPlan();
+  const i = ids.indexOf(p.at);
+  const j = Math.max(0, Math.min(ids.length - 1, (i < 0 ? 0 : i) + dir));
+  if (ids[j]) askMember(ids[j]);
+}
+// A key pressed for the member being asked: A, G and Space decide at once; S and I open their lists.
+export function planFor(kind) {
+  const id = currentPlan().at;
+  if (!id || !canPlan(id)) return;
+  if (kind === "spell") openPicker({ type: "spells", user: id });
+  else if (kind === "item") {
+    if (Object.keys(ITEMS).some((k) => itemsLeft(state, currentPlan().acts, k, id) > 0))
+      openPicker({ type: "items", user: id });
+  } else decide(id, { kind });
+}
+// After a tithe: an ailment may have frozen someone. If no one can act the foe rolls on; if everyone
+// left has a decision, the turn plays out.
+export function planChanged() {
+  if (BT.busy || !inBattle()) return;
+  if (turnDone(state)) {
+    BT.busy = true;
+    updateCmd();
+    wait(dur(400)).then(afterAction);
+    return;
+  }
+  const p = currentPlan();
+  if (Object.keys(p.acts).length && nextToPlan(state, p.acts, null) === null) runTurn();
+  else updateCmd();
+}
+// Enter, End turn, or the last decision made: the decisions play out in party order, then the foe's
+// turn. Whoever has no decision does nothing. Someone knocked out by a counter on the way loses theirs.
+export async function runTurn() {
+  if (BT.busy || !inBattle() || !state.party.length) return;
+  const p = currentPlan();
   BT.busy = true;
   updateCmd();
+  for (const id of [...state.party]) {
+    const act = p.acts[id],
+      u = findHabit(state, id);
+    if (!act || act.kind === "skip" || !u || !canAct(state, u)) continue;
+    p.acting = id;
+    updateCmd();
+    if (await perform(u, act)) return;
+  }
+  p.acting = null;
+  if (!(await runFoeTurn())) await afterAction();
+}
+async function perform(u, act) {
+  if (act.kind === "attack") return playAttack(u.id);
+  if (act.kind === "guard") return playGuard(u.id);
+  if (act.kind === "spell") return playCast(u, act.task);
+  return playItem(u, act.item, act.target);
+}
+
+/* ---------- the actions, as they play out ---------- */
+async function playAttack(id) {
+  const res = attack(state, id);
+  if (!res) return false;
   await lunge(id);
   if (res.miss) {
     play("miss");
@@ -556,17 +696,17 @@ export async function doAct(id) {
     addFloater("MASTERY UP", p[0], p[1] - 48, "#ffd23f", false);
   }
   setPlate(BT.shown, res.hpAfter);
-  updateBattleLog();
   await wait(dur(170));
   await retreat(id);
-  await resolveOutcome(id, res);
+  return resolveOutcome(id, res);
 }
-export async function doCast(id, taskId) {
-  closePicker();
-  if (BT.busy) return;
+async function playCast(u, taskId) {
+  const id = u.id;
   const res = castSpell(state, id, taskId);
-  if (!res) return;
-  BT.busy = true;
+  if (!res) {
+    addLog(state, `${u.name} can't cast ${SCHOOLS[schoolOf(u)].name} now.`);
+    return false;
+  }
   updateCmd();
   const p = slotPos(id);
   play("spell");
@@ -599,15 +739,16 @@ export async function doCast(id, taskId) {
     if (!res.levelUp) play("levelUp", 120);
     addFloater("MASTERY UP", p[0], p[1] - (res.levelUp ? 64 : 56), "#ffd23f", false);
   }
-  updateBattleLog();
   updateCmd();
-  await resolveOutcome(id, res);
+  return resolveOutcome(id, res);
 }
-export async function doMemberItem(userId, key, id) {
-  const r = memberItem(state, userId, key, id);
-  closePicker();
-  if (!r) return;
-  BT.busy = true;
+async function playItem(user, key, id) {
+  const r = memberItem(state, user.id, key, id);
+  if (!r) {
+    const to = findHabit(state, id);
+    addLog(state, `${user.name} keeps the ${ITEMS[key].name}: ${to ? to.name : "no one"} doesn't need it now.`);
+    return false;
+  }
   updateCmd();
   const p = slotPos(id);
   play("heal");
@@ -618,20 +759,16 @@ export async function doMemberItem(userId, key, id) {
     "#7cf0a0",
     false,
   );
-  updateBattleLog();
   await wait(dur(500));
-  await resolveOutcome(userId, r);
+  return resolveOutcome(user.id, r);
 }
-export async function doGuard(id) {
-  if (BT.busy) return;
+async function playGuard(id) {
   const r = memberGuard(state, id);
-  if (!r) return;
-  BT.busy = true;
+  if (!r) return false;
   play("guard");
   updateCmd();
-  updateBattleLog();
   await wait(dur(300));
-  await resolveOutcome(id, r);
+  return resolveOutcome(id, r);
 }
 // Travel happens from camp only; in battle the way out is fleeing.
 export function doTravel(to) {
@@ -640,12 +777,10 @@ export function doTravel(to) {
   else travelTo(state, +to);
   render();
 }
-export async function doEndTurn() {
-  if (BT.busy || !state.party.length) return;
-  if (!(await runFoeTurn())) await afterAction();
-}
+// Running is for the whole party, at once: the turn's plan is dropped.
 export async function doFlee() {
-  if (BT.busy || state.ui.picker) return;
+  if (BT.busy || state.ui.picker || !inBattle()) return;
+  state.ui.plan = null;
   BT.busy = true;
   updateCmd();
   const r = attemptFlee(state);
@@ -671,7 +806,6 @@ export async function doFlee() {
   });
   BT.offsets = {};
   updateCmd();
-  updateBattleLog();
   await showBanner(
     `<b>Couldn't escape!</b>The party loses its turn.${r.dropped ? `<br>${r.dropped} gold scattered.` : ""}`,
     1400,
@@ -681,6 +815,7 @@ export async function doFlee() {
 // Entering a battle where no one can act (everyone frozen, say) lets the foe roll straight on.
 export function startBattle() {
   startSession(state);
+  state.ui.plan = null;
   state.anthem = null;
   state.ward = null;
   go("battle");

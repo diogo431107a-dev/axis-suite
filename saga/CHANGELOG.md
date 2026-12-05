@@ -4,6 +4,10 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- A turn of battle is planned first, then played out. The game asks each companion in turn what it will do, with a box in its colour around the one being asked: **A** Attack, **S** Spell, **I** Item, **G** Guard, **Space** Skip, **P** and **N** to go back and forth and change a decision, **1–5** to jump to a companion, **Enter** to end the turn, **R** to run. In the Spell and Item lists, the arrow keys move and Enter picks. Nothing happens while you plan. When everyone has a decision (or on Enter) the decisions play out in party order, then the foe takes its turn, and the battle log updates once. Keys 1 to 5 no longer attack at once.
+- Giants, dragons and every boss from tier II on now gather their strength every third turn instead of attacking, and their next attack lands 2.5 times as hard. A red CHARGING chip on the foe shows it is coming. Guard, Ward and Insight still soften the blow, and a Charm that lands takes the turn and the strength with it.
+- When a list opens (spells, items, travel), its first choice is ready for Enter. Before, Enter closed the list.
+
 ## 2.2.0 — 2026-12-04
 
 - **Minor:** A companion can be renamed: **Rename** on its card on the Roster. It keeps its levels, skills, XP and place in the party, and the new name follows the same rules as a new companion's. The Chronicle notes the change, and its older lines keep the old name.
