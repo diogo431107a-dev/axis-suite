@@ -16,14 +16,16 @@ app.get("/api/me", auth.me);
 app.get("/api/things", (req, res) => res.json(listThings(auth.user(req).username)));
 ```
 
-| Export             | What it does                                                                                                                                          |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `requireUser`      | Asks Heimdall's `/whoami` about the request's cookie. Answers `401 { error, loginUrl }` if nobody is signed in, `503` if Heimdall can't be reached.   |
-| `user(req)`        | The signed-in `{ username, name }`, in any handler after `requireUser`. Store `username`; `name` can change.                                          |
-| `sameOriginWrites` | Refuses writes from another origin (`403`) and write bodies that aren't JSON (`415`). The cookie reaches every subdomain, so every module needs this. |
-| `me`               | Handler for `GET /api/me`: `{ username, name, accountUrl }`.                                                                                          |
+| Export             | What it does                                                                                                                                                                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requireUser`      | Asks Heimdall's `/whoami` about the request's cookie. Answers `401 { error, loginUrl }` if nobody is signed in, `503` if Heimdall can't be reached. If the user's tier doesn't include this module, also `401`, with `noAccess: true`: the page goes to Heimdall, which shows the upgrade page. |
+| `user(req)`        | The signed-in `{ username, name }`, in any handler after `requireUser`. Store `username`; `name` can change.                                                                                                                                                                                    |
+| `sameOriginWrites` | Refuses writes from another origin (`403`) and write bodies that aren't JSON (`415`). The cookie reaches every subdomain, so every module needs this.                                                                                                                                           |
+| `me`               | Handler for `GET /api/me`: `{ username, name, accountUrl }`.                                                                                                                                                                                                                                    |
 
 The middleware takes Node's own request and response, so it works with Express, Connect or plain `node:http`.
+
+`heimdallAuth()` tells Heimdall which module is asking, so Heimdall can check the user's tier. The module never learns the tier. The name is `options.module`, else `$AXIS_MODULE` (written by the installer into `/etc/axis-suite/<module>.env`), else the package name pnpm sets when it runs a script (`pnpm dev`). It must be the module's name in `deploy/modules.conf`.
 
 `knownUsers()` is separate from `heimdallAuth()`. It returns every Heimdall username as a `Set`, read from `AXIS_USERS`, which the installer writes into `/etc/axis-suite/suite.env`. When it isn't set it returns `null`: in development, or before Heimdall is installed. A module calls it at startup and deletes the data of every owner that isn't in the set, so a user removed from Heimdall leaves nothing behind after the next deploy. When it gets `null`, it deletes nothing:
 
