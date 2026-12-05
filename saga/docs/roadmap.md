@@ -104,7 +104,7 @@ Asked for by the owner after playing 2.0.0: nothing in the game said what Force 
 - **The spell list explains the companion's own school,** and only that one: what it does, a tag for when (at once, until the turn ends, until the foe's next turn), its effect at this level and the next in fight numbers, and a note if it is already up. Force and Finish also show what an attack would do instead. Charm's odds stay in words.
 - **Effects you can see.** Outlined chips beside the ailments: WARD, ANTHEM and GUARD on the party, WEAKENED and CHARMED on the foe's plate. Each has its effect in its tooltip.
 - **The Spellbook** says what each school does, in words.
-- The numbers come from one table in `rules.js` (`SPELL_FX`) that the casting reads too, so what is shown is what is cast. No balance changed.
+- The numbers come from one table in `rules/spells.js` (`SPELL_FX`) that the casting reads too, so what is shown is what is cast. No balance changed.
 
 Asked for by the owner while trying it:
 

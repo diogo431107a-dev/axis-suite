@@ -24,16 +24,30 @@ server/
 web/
   data.js            every balance number (TUNE), attributes, classes, foes, items, statuses
   grids.js           the pixel art: sprite grids, props, battle backgrounds
-  rules.js           the game itself: plain functions over the state object, no DOM
+  rules/             the game itself: plain functions over the state object, no DOM
+    core.js            a companion's numbers, lookups, the log, dated history, the hero's sheet
+    fight.js           a battle: damage, falls, the Angel, the foe's turn, actions, victory, fleeing
+    spells.js          what each school does, casting, the Spellbook's tasks
+    camp.js            the shop's items, the inn, travel
+    roster.js          companions and the party
+    vices.js           vices and their tithes
+    progress.js        fame, titles, the ranking's numbers, the battle report
+    save.js            a new game, GAME_VERSION and the migrations of older saves
+  rules.js           every file in rules/ in one import, for tools/balance.js
+  state.js           the game in play: the one state object the page works on
+  views.js           draws the page: the top bar and whichever screen is open
+  views/             each screen as HTML strings (camp, roster, spellbook, shop, bestiary,
+                     rewards, account, fame), the picker dialog, and the parts they share
+  battle.js          the battle screen: the command list, the turn's plan and its choreography
+  scene.js           the battle's canvas: the loop, sprites in place, damage numbers
+  inn.js             the inn's scene
   sprites.js         grids into pixels, the battle backgrounds
-  views.js           every screen, as HTML strings
-  battle.js          the battle scene: the canvas loop and the turn's choreography
   sound.js           the sound effects, as note lists the browser plays, and the volume
-public/
-  angels/            the paintings of Lunaria and Alecta (see docs/credits.md)
   input.js           clicks, keys and forms
   net.js             the account, loading and saving the game, the ranking
   main.js            start-up
+public/
+  angels/            the paintings of Lunaria and Alecta (see docs/credits.md)
 deploy/
   saga.service       systemd unit (sandboxed)
   saga.caddy         Caddy site: /api to the service, everything else from dist/web
@@ -41,7 +55,7 @@ deploy/
 
 ## How it works
 
-**The game runs in the browser.** All of a player's game is one object (`state`). The rules in `web/rules.js` change it, and the screens are drawn from it. The server never plays the game. It keeps it: about a second after anything changes, the page sends the whole game to `PUT /api/save` (and again as the tab closes), so a reload or another device carries on exactly where you were, in the middle of a battle included.
+**The game runs in the browser.** All of a player's game is one object (`state`). The rules in `web/rules/` change it, and the screens are drawn from it. The server never plays the game. It keeps it: about a second after anything changes, the page sends the whole game to `PUT /api/save` (and again as the tab closes), so a reload or another device carries on exactly where you were, in the middle of a battle included.
 
 **Sound** is made in code too: each effect is a short list of notes in `web/sound.js`, played by the browser's Web Audio, so there are no sound files. It is always on. The volume slider on the Account page is kept in that browser only, not in the saved game.
 
@@ -83,7 +97,7 @@ pnpm --filter saga admin invite
 
 Data goes in `data/saga.db`. In development, a strip of tools under each page adds gold, defeats the current foe and so on. Those tools change the saved game. They are left out of the production build, because the ranking is public.
 
-**Changing the game.** The balance numbers are all in `TUNE` in `web/data.js`. If a change reshapes the state object (a new field that old saves won't have, a renamed one), raise `GAME_VERSION` in `web/rules.js` and add a step to `MIGRATIONS` in `web/net.js` that upgrades an older save. Saves are upgraded when they are loaded.
+**Changing the game.** The balance numbers are all in `TUNE` in `web/data.js`. If a change reshapes the state object (a new field that old saves won't have, a renamed one), raise `GAME_VERSION` in `web/rules/save.js` and add a step to `MIGRATIONS` beside it that upgrades an older save. Saves are upgraded when they are loaded.
 
 ## Installing and data
 
