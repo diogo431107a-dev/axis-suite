@@ -4,6 +4,13 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Major:** Saga signs in through Heimdall, like the other modules. Opening Saga without a Heimdall session sends you to Heimdall's sign-in, and back. Saga's own usernames, passwords and invite codes are gone, and nothing in Saga is public any more: the Hall of Fame too needs you to be signed in.
+- **Major:** Every player starts over. The first start of this version deletes every player, hero and saved game, with the invite codes. On your first visit you make a new hero: a name of your choosing, now up to 40 letters (_Prefsbs, Destroyer of Delayed Tasks_), and a look.
+- **Minor:** The Hall of Fame lists every hero, with or without habits, and shows only the hero's name, never who plays it. Removing a user from Heimdall deletes their hero and game the next time Saga starts, as in every module.
+- **Minor:** The Account page links to Heimdall to sign in and out, and **Delete my hero** asks you to type the hero's name instead of a password. Your Heimdall account stays, and you can make a new hero.
+- **Minor:** The owner's commands are `players`, `rename-hero` and `remove`, each taking the player's Heimdall username. `invite`, `invites` and `reset-password` are gone.
+- **By hand, optional:** before installing, `sudo node /opt/saga/dist/server/admin.js players` shows who will lose their game, if you want to tell them. Anyone who should keep playing needs a Heimdall user.
+
 ## 3.0.1 — 2026-12-05
 
 - **Fix:** Development only: Saga's code is split into smaller files by topic: the rules in `web/rules/`, each screen in `web/views/`, and the battle's canvas in `web/scene.js`. Nothing changes in play.

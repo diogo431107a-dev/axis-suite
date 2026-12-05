@@ -131,7 +131,7 @@ The notes below are for us, not for the player. Phase 4 of the [roadmap](roadmap
 | Stars on the road | The road again, and the rats are bigger           |
 | Hall of Fame      | What the heralds sing                             |
 | The Angel         | Lunaria by right, or Alecta usurping her place    |
-| The server owner  | The keeper of this realm (already in the game)    |
+| The server owner  | The keeper of this realm (no longer in the game)  |
 
 ### Foe lines: samples of the rewrite
 

@@ -1,13 +1,13 @@
 [Unit]
-Description=Saga, the Habits Saga game (its own accounts, not Heimdall's)
-After=network.target
+Description=Saga, the Axis Suite habit tracker game
+After=network.target heimdall.service
 
 [Service]
 Type=simple
 # A throwaway system user is created for each run; it can only write to its StateDirectory.
 DynamicUser=yes
 WorkingDirectory=/opt/saga
-# Every player's account and game live in /var/lib/saga (passed to the app as STATE_DIRECTORY).
+# Every player's hero and game live in /var/lib/saga (passed to the app as STATE_DIRECTORY).
 StateDirectory=saga
 StateDirectoryMode=0700
 UMask=0077

@@ -3,7 +3,7 @@
 @SITE@ {
 	import axis_site
 
-	# Saga has its own accounts and checks every request itself, so Caddy only forwards it.
+	# The API checks every request with Heimdall itself, so Caddy only forwards it.
 	# Nothing else reaches the service: its /admin routes are for the owner's command line,
 	# on the server itself.
 	handle /api/* {

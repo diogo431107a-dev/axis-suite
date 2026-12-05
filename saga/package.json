@@ -2,7 +2,7 @@
   "name": "saga",
   "version": "3.0.1",
   "private": true,
-  "description": "Habits Saga — a habit tracker played as a fantasy game, with its own players and a public ranking",
+  "description": "Habits Saga — a habit tracker played as a fantasy game, with a Hall of Fame of heroes",
   "type": "module",
   "engines": {
     "node": ">=24.11"
@@ -18,9 +18,10 @@
     "admin": "node server/admin.ts",
     "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
     "dev:web": "vite",
-    "dev:server": "node --watch server/index.ts"
+    "dev:server": "node --env-file-if-exists=dev.env --conditions=development --watch server/index.ts"
   },
   "dependencies": {
+    "@axis-suite/heimdall-client": "workspace:*",
     "express": "^5.1.0"
   },
   "devDependencies": {

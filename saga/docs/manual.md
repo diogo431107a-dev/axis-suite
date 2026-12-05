@@ -188,7 +188,7 @@ Eight regions, six foes each, the last of each being a boss:
 
 After the Elder Dragon, the road starts again, one star stronger.
 
-**Fame** comes from foes defeated, and bigger foes are worth far more. **Level** comes from the attribute sheet. The public Hall of Fame ranks heroes by either, and a hero needs at least one habit to be listed. Fame also earns the hero's title.
+**Fame** comes from foes defeated, and bigger foes are worth far more. **Level** comes from the attribute sheet. The Hall of Fame ranks every hero by either. Only players signed in to the suite can see it, and it shows each hero's name, never who plays them. Fame also earns the hero's title.
 
 ## Part 2: Behind the scenes
 

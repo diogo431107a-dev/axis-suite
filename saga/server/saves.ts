@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 
-// Each player's saved game and the public ranking. The browser runs the game and sends all of it
+// Each player's saved game and the ranking. The browser runs the game and sends all of it
 // on every save, with a summary of the numbers the ranking sorts by. The game is played on trust
 // (an attack is "I did this habit"), so the server checks only the shape of what it gets.
 
@@ -97,15 +97,16 @@ export function createSaves(db: DatabaseSync, now: () => number = Date.now) {
     return { ok: false, current };
   }
 
-  /** Forgets the player's game, for starting over. The account stays. */
+  /** Forgets the player's game, for starting over. The hero stays, renamed by the caller. */
   function clear(playerId: number) {
     db.prepare("DELETE FROM saves WHERE player_id = ?").run(playerId);
   }
 
   /**
    * The best players by fame (ties by level) or by level (ties by fame); on a full tie, whoever
-   * joined first. Players with no habits yet are left out. With `playerId`, that player's own row
-   * comes too, even when it is below the top.
+   * made their hero first. Every hero is listed, with or without habits. With `playerId`, that
+   * player's own row comes too, even when it is below the top. Only the hero is shown, never
+   * whose it is.
    */
   function ranking(by: "fame" | "level", playerId = 0): { rows: RankRow[]; you: RankRow | null } {
     const order = by === "level" ? "s.level DESC, s.fame DESC" : "s.fame DESC, s.level DESC";
@@ -115,7 +116,6 @@ export function createSaves(db: DatabaseSync, now: () => number = Date.now) {
            SELECT ROW_NUMBER() OVER (ORDER BY ${order}, p.created_at, p.id) AS rank,
                   p.id, p.hero_name, p.avatar, s.level, s.fame, s.front_index, s.dragon_kills, s.dragon_kinds, s.loops
            FROM saves s JOIN players p ON p.id = s.player_id
-           WHERE s.habit_count > 0
          )
          SELECT * FROM ranked WHERE rank <= ? OR id = ? ORDER BY rank`,
       )

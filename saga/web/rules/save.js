@@ -66,7 +66,6 @@ export function freshUi(view = "camp") {
     picker: null,
     rankBy: "fame",
     avatarPick: "knight",
-    authMode: "signin",
   };
 }
 

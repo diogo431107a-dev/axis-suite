@@ -8,13 +8,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const USAGE = `Commands:
-  invite [note]                    a new invite code (valid 30 days); the note says who it is for
-  invites                          every invite code, and who used it
-  players                          every player, with their hero, level and fame
-  reset-password <username>        a temporary password, which the player must change after signing in
-  rename-hero <username> <name>    a new hero name, e.g. for a name that shouldn't be in the ranking
-  remove <username>                deletes the player, their game and their place in the ranking`;
+const USAGE = `Commands (a player is named by their Heimdall username):
+  players                        every player with a hero: their hero, level and fame
+  rename-hero <username> <name>  a new hero name, e.g. for a name that shouldn't be in the Hall of Fame
+  remove <username>              deletes the player's hero, their game and their place in the Hall of Fame`;
 
 function stateDir(): string {
   if (process.env.STATE_DIRECTORY) return process.env.STATE_DIRECTORY;
@@ -57,37 +54,9 @@ const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "-");
 async function main(args: string[]) {
   const [command, ...rest] = args;
   switch (command) {
-    case "invite": {
-      const invite = (await call("POST", "/admin/invite", { note: rest.join(" ") })) as {
-        code: string;
-        expiresAt: string;
-      };
-      console.log(`${invite.code}   (valid until ${day(invite.expiresAt)})`);
-      return;
-    }
-    case "invites": {
-      const list = (await call("GET", "/admin/invites")) as {
-        code: string;
-        note: string;
-        expiresAt: string;
-        usedBy: string | null;
-        usedAt: string | null;
-      }[];
-      for (const i of list) {
-        // A code stays used when its player is removed later; only usedBy is cleared then.
-        const status = i.usedAt
-          ? `used by ${i.usedBy ?? "a player since removed"}`
-          : i.expiresAt <= new Date().toISOString()
-            ? `expired on ${day(i.expiresAt)}`
-            : `unused, valid until ${day(i.expiresAt)}`;
-        console.log(`${i.code}  ${status}${i.note ? `  (${i.note})` : ""}`);
-      }
-      if (list.length === 0) console.log("No invite codes yet.");
-      return;
-    }
     case "players": {
       const list = (await call("GET", "/admin/players")) as {
-        username: string;
+        owner: string;
         heroName: string;
         lastSeenAt: string | null;
         level: number | null;
@@ -95,24 +64,15 @@ async function main(args: string[]) {
       }[];
       for (const p of list) {
         console.log(
-          `${p.username}  "${p.heroName}"  level ${p.level ?? 0}, fame ${p.fame ?? 0}, last seen ${day(p.lastSeenAt)}`,
+          `${p.owner}  "${p.heroName}"  level ${p.level ?? 0}, fame ${p.fame ?? 0}, last seen ${day(p.lastSeenAt)}`,
         );
       }
-      if (list.length === 0) console.log("No players yet.");
-      return;
-    }
-    case "reset-password": {
-      if (!rest[0]) break;
-      const { password } = (await call("POST", "/admin/reset-password", { username: rest[0] })) as {
-        password: string;
-      };
-      console.log(`Temporary password for ${rest[0]}: ${password}`);
-      console.log("They are asked for a new one when they sign in.");
+      if (list.length === 0) console.log("No heroes yet.");
       return;
     }
     case "rename-hero": {
       if (!rest[0] || rest.length < 2) break;
-      const p = (await call("POST", "/admin/rename-hero", { username: rest[0], name: rest.slice(1).join(" ") })) as {
+      const p = (await call("POST", "/admin/rename-hero", { owner: rest[0], name: rest.slice(1).join(" ") })) as {
         heroName: string;
       };
       console.log(`${rest[0]}'s hero is now called ${p.heroName}.`);
@@ -120,8 +80,8 @@ async function main(args: string[]) {
     }
     case "remove": {
       if (!rest[0]) break;
-      await call("POST", "/admin/remove", { username: rest[0] });
-      console.log(`Removed ${rest[0]}, with their game.`);
+      await call("POST", "/admin/remove", { owner: rest[0] });
+      console.log(`Removed ${rest[0]}'s hero, with their game. Their Heimdall account stays.`);
       return;
     }
   }

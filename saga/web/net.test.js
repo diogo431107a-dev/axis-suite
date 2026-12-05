@@ -1,19 +1,40 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-// The screens aren't needed here; signing out only asks for a redraw.
+// The screens aren't needed here; starting only asks for a redraw.
 vi.mock("./views.js", () => ({ render: () => {} }));
-const { account, signOut } = await import("./net.js");
+const { account, boot } = await import("./net.js");
+// The namespace, not a copy: net.js replaces the state object.
+const game = await import("./state.js");
 
-afterEach(() => vi.unstubAllGlobals());
+const json = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-describe("signing out", () => {
-  it("asks the server to end the session in JSON, the only way the API takes a write", async () => {
-    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal("fetch", fetch);
-    account.player = { username: "ana", heroName: "Ana", avatar: "sage", mustChangePassword: false };
-    await signOut();
-    const logout = fetch.mock.calls.find(([url]) => url === "/api/logout");
-    expect(logout[1]).toMatchObject({ method: "POST", headers: { "Content-Type": "application/json" } });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("starting", () => {
+  it("sends a browser without a Heimdall session to Heimdall's sign-in, to come back here", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(401, { error: "Not signed in", loginUrl: "https://heimdall.example" })),
+    );
+    const replace = vi.spyOn(location, "replace").mockImplementation(() => {});
+    await boot();
+    const to = new URL(replace.mock.calls[0][0]);
+    expect(to.origin).toBe("https://heimdall.example");
+    expect(to.searchParams.get("next")).toBe(location.href);
+  });
+
+  it("asks a signed-in player without a hero to make one", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { accountUrl: "https://heimdall.example", hero: null })),
+    );
+    await boot();
     expect(account.player).toBe(null);
+    expect(account.accountUrl).toBe("https://heimdall.example");
+    expect(game.state.ui.view).toBe("welcome");
   });
 });
