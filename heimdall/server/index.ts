@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
-import { authenticate } from "./users.ts";
+import { USERS, authenticate } from "./users.ts";
 import {
   SESSION_MAX_MS,
   clearFailures,
@@ -13,8 +13,9 @@ import {
   recordFailure,
   touchSession,
 } from "./state.ts";
-import { formatCountdown, renderBifrost, renderDashboard, renderLogin } from "./views.ts";
+import { formatCountdown, renderBifrost, renderDashboard, renderLogin, renderUpgrade } from "./views.ts";
 import { recordVisit, visitCounts } from "./bifrost.ts";
+import { canOpen, effectiveTier, isVisible, type Tier } from "./tiers.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 3000);
@@ -68,15 +69,43 @@ function sessionCookie(value: string, maxAgeSeconds: number): string {
   return `${COOKIE_NAME}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${COOKIE_DOMAIN ? `; Domain=${COOKIE_DOMAIN}` : ""}${COOKIE_SECURE ? "; Secure" : ""}`;
 }
 
-/** The URL to send the user back to, if it belongs to an allowed app or is Bifrost. */
+/** The URL to send the user back to, if it belongs to an allowed app or is Bifrost or the upgrade page. */
 function returnTo(next: string | null | undefined): string | undefined {
   if (!next) return undefined;
-  if (next === "/bifrost") return next;
+  if (next === "/bifrost" || next === "/upgrade") return next;
   try {
     return RETURN_ORIGINS.includes(new URL(next).origin) ? next : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** The module a URL belongs to, by its origin, or undefined for anything else. */
+function moduleAt(url: string): string | undefined {
+  let origin: string;
+  try {
+    origin = new URL(url).origin;
+  } catch {
+    return undefined;
+  }
+  for (const [key, moduleOrigin] of MODULE_ORIGINS) if (moduleOrigin === origin) return key;
+  return undefined;
+}
+
+/** The signed-in user's tier now. A user missing from users.ts has no session, so this is a fallback. */
+function tierOf(username: string): Tier {
+  const user = USERS.find((u) => u.username === username);
+  return user ? effectiveTier(user) : 1;
+}
+
+/** Where to send a signed-in user who asked for `next`: there, or the upgrade page if it's a module they can't open. */
+function allowedNext(username: string, next: string): string {
+  const key = moduleAt(next);
+  return key && !canOpen(tierOf(username), key) ? upgradePath(key) : next;
+}
+
+function upgradePath(key: string): string {
+  return `/upgrade?module=${encodeURIComponent(key)}`;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -148,7 +177,9 @@ async function handleLogin(req: IncomingMessage, res: ServerResponse, nonce: str
   destroySession(readCookie(req, COOKIE_NAME)); // never reuse a pre-login session id
   const { token } = createSession(user);
   console.log(`${user.username} logged in from ${ip}`);
-  redirect(res, next ?? "/", { "Set-Cookie": sessionCookie(token, SESSION_MAX_MS / 1000) });
+  redirect(res, next ? allowedNext(user.username, next) : "/", {
+    "Set-Cookie": sessionCookie(token, SESSION_MAX_MS / 1000),
+  });
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -162,10 +193,10 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (session) touchSession(sid);
     const next = returnTo(searchParams.get("next"));
     if (session && next) {
-      // Already signed in: go straight back to the app.
-      redirect(res, next);
+      // Already signed in: go straight back to the app, or to the upgrade page if it isn't in their tier.
+      redirect(res, allowedNext(session.username, next));
     } else if (session) {
-      sendHtml(res, 200, nonce, renderDashboard({ nonce, session }));
+      sendHtml(res, 200, nonce, renderDashboard({ nonce, session, tier: tierOf(session.username) }));
     } else {
       const lockedMs = lockedFor(ip);
       sendHtml(
@@ -178,7 +209,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
 
-  // Bifrost: every installed module, the ones this user opens most often first.
+  // Bifrost: every installed module, the ones this user may open first, most often opened first.
   if (pathname === "/bifrost" && (req.method === "GET" || req.method === "HEAD")) {
     const session = getSession(sid);
     if (!session) {
@@ -187,7 +218,33 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return;
     }
     touchSession(sid);
-    sendHtml(res, 200, nonce, renderBifrost({ nonce, modules: MODULE_ORIGINS, visits: visitCounts(session.username) }));
+    sendHtml(
+      res,
+      200,
+      nonce,
+      renderBifrost({
+        nonce,
+        modules: MODULE_ORIGINS,
+        visits: visitCounts(session.username),
+        tier: tierOf(session.username),
+      }),
+    );
+    return;
+  }
+
+  // The tiers above the user's and what they open. ?module= names the module that sent them here.
+  if (pathname === "/upgrade" && (req.method === "GET" || req.method === "HEAD")) {
+    const session = getSession(sid);
+    if (!session) {
+      redirect(res, "/?next=/upgrade");
+      return;
+    }
+    touchSession(sid);
+    const tier = tierOf(session.username);
+    const asked = searchParams.get("module") ?? "";
+    // Only a module that is installed and that this user may see is named on the page.
+    const module = MODULE_ORIGINS.has(asked) && isVisible(tier, asked) ? asked : undefined;
+    sendHtml(res, 200, nonce, renderUpgrade({ nonce, modules: MODULE_ORIGINS, tier, module }));
     return;
   }
 
@@ -198,9 +255,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const session = getSession(sid);
     if (!session) {
       redirect(res, "/");
-    } else if (!origin) {
+    } else if (!origin || !isVisible(tierOf(session.username), module)) {
       res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
       res.end("Not found");
+    } else if (!canOpen(tierOf(session.username), module)) {
+      touchSession(sid);
+      redirect(res, upgradePath(module));
     } else {
       touchSession(sid);
       recordVisit(session.username, module);
@@ -211,9 +271,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
 
   // For sibling apps (e.g. Loggbok): their server forwards the browser's Cookie header here
   // to learn who is signed in. Each call counts as use of the session. expiresAt is when the
-  // session ends unless it is used again.
+  // session ends unless it is used again. ?module= names the module asking: if the user's tier
+  // doesn't include it, the answer is 403 and the call doesn't count as use. Without it, the
+  // answer is as before (a module built before tiers), so such a module is treated as Tier 1.
   if (pathname === "/whoami" && req.method === "GET") {
     const session = getSession(sid);
+    const module = searchParams.get("module");
+    if (session && module && !canOpen(tierOf(session.username), module)) {
+      res.writeHead(403, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(JSON.stringify({ error: "No access", module }));
+      return;
+    }
     if (session) touchSession(sid);
     res.writeHead(session ? 200 : 401, {
       "Content-Type": "application/json; charset=utf-8",
@@ -248,7 +320,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const current = getSession(sid);
     if (current) {
       const notice = `You're already signed in as ${current.name}. Close the session first to sign in as someone else.`;
-      sendHtml(res, 409, nonce, renderDashboard({ nonce, session: current, notice }));
+      sendHtml(res, 409, nonce, renderDashboard({ nonce, session: current, tier: tierOf(current.username), notice }));
       return;
     }
     if (inFlight.has(ip)) {

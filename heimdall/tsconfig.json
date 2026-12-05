@@ -4,5 +4,6 @@
     "rootDir": "server",
     "outDir": "dist/server"
   },
-  "include": ["server"]
+  "include": ["server"],
+  "exclude": ["server/**/*.test.ts"]
 }

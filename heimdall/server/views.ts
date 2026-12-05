@@ -1,6 +1,7 @@
 import { idleEndsAt, type Session } from "./state.ts";
 import { VERSIONS } from "./versions.ts";
 import { OUTSIDE_LINKS, moduleInfo, type ModuleInfo } from "./modules.ts";
+import { TIERS, canOpen, isTopTier, isVisible, moduleTier, tiersAbove, type Tier } from "./tiers.ts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
@@ -96,6 +97,30 @@ box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:13px;pointer-events:none;opacit
 .about .open{margin-top:16px}
 .back{display:block;margin-top:24px;text-align:center;color:var(--muted)}
 .back:hover{color:var(--text)}
+.links{display:flex;justify-content:center;gap:24px;margin-top:24px}
+.links .back{margin-top:0}
+.tierline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-8px 0 24px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.tierline strong{font-weight:600}
+.tierline a,.who a{color:var(--accent);font-weight:600;text-decoration:none}
+.tierline a:hover,.who a:hover{text-decoration:underline}
+.row.locked{background:transparent;border-style:dashed}
+.row.locked .go{opacity:.55}
+.row .badge{grid-column:2;grid-row:1/3;align-self:center;color:var(--muted);font-size:12px;white-space:nowrap}
+.row .up{width:auto;flex:none;display:flex;align-items:center;padding:0 14px;border-left:1px solid var(--line);color:var(--accent);font-weight:600;font-size:13px;text-decoration:none}
+.row .up:hover{background:var(--hover,#1a2233)}
+.row .up:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.lead{margin:0 0 20px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.tiers{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.tier{padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--field)}
+.tier.wanted{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tier-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.tier h2{margin:0;font-size:17px;font-weight:600}
+.price{font-weight:600;white-space:nowrap}
+.promo{margin:2px 0 10px;color:#2f7d32;font-size:13px;font-weight:600}
+.tier ul{margin:8px 0 14px;padding-left:20px}
+.tier li.this{font-weight:600}
+.tier button:disabled{opacity:.6;cursor:not-allowed}
+.tier button:disabled:hover{background:var(--text)}
 @media (max-width:480px){.card{padding:28px 20px 24px}.row .go{grid-template-columns:1fr}.row .what{order:1}.row .host{order:2;grid-column:1;grid-row:auto;max-width:none}}
 @media (hover:none){.row .hint{display:none}}
 /* Bifrost: the rainbow bridge over snowy plains. */
@@ -212,10 +237,13 @@ function tick() {
 export function renderDashboard({
   nonce,
   session,
+  tier,
   notice,
 }: {
   nonce: string;
   session: Session;
+  /** The user's tier now. */
+  tier: Tier;
   notice?: string;
 }): string {
   const now = new Date();
@@ -225,6 +253,7 @@ ${notice ? `<p class="alert" role="alert">${esc(notice)}</p>` : ""}
 <p class="date" id="date">${now.toLocaleDateString("en-GB", { weekday: "long", year: "numeric", month: "long", day: "numeric" })} (server time)</p>
 <dl class="who">
 <dt>Signed in as</dt><dd>${esc(session.name)} <span class="muted">(${esc(session.username)})</span></dd>
+<dt>Tier</dt><dd>${esc(TIERS[tier].label)}${isTopTier(tier) ? "" : ` · <a href="/upgrade">Upgrade</a>`}</dd>
 <dt>Session started</dt><dd class="ts" data-ts="${session.loginAt}">${new Date(session.loginAt).toLocaleString("en-GB")}</dd>
 <dt>Ends if unused</dt><dd class="ts" data-ts="${idleEndsAt(session)}">${new Date(idleEndsAt(session)).toLocaleString("en-GB")}</dd>
 <dt>Sign-in required by</dt><dd class="ts" data-ts="${session.expiresAt}">${new Date(session.expiresAt).toLocaleString("en-GB")}</dd>
@@ -257,19 +286,38 @@ document.querySelectorAll(".ts").forEach(function (el) {
 
 // One row of Bifrost: the link, a tooltip on hover or keyboard focus, and an info button that opens
 // the same explanation as a popover, for touch screens where there is no hover.
-function bifrostRow(id: string, href: string, info: ModuleInfo, host: string): { row: string; popover: string } {
+// A locked row is a module outside the user's tier: grayed out, not a link, with the tier it needs
+// and an Upgrade button instead of the address.
+function bifrostRow(
+  id: string,
+  href: string,
+  info: ModuleInfo,
+  host: string,
+  locked?: { tier: Tier; upgrade: string },
+): { row: string; popover: string } {
   const hint = info.about ? `<span class="hint" aria-hidden="true">${esc(info.about)}</span>` : "";
-  const row = `<li class="row">
-<a class="go" href="${esc(href)}" target="_blank" rel="noopener"${info.about ? ` aria-describedby="about-${id}"` : ""}><span class="name">${esc(info.name)}</span><span class="host">${esc(host)}</span>${info.what ? `<span class="what">${esc(info.what)}</span>` : ""}</a>
+  const described = info.about ? ` aria-describedby="about-${id}"` : "";
+  const what = info.what ? `<span class="what">${esc(info.what)}</span>` : "";
+  const name = `<span class="name">${esc(info.name)}</span>`;
+  const main = locked
+    ? `<div class="go"${described}>${name}<span class="badge">${esc(TIERS[locked.tier].label)}</span>${what}</div>`
+    : `<a class="go" href="${esc(href)}" target="_blank" rel="noopener"${described}>${name}<span class="host">${esc(host)}</span>${what}</a>`;
+  const row = `<li class="row${locked ? " locked" : ""}">
+${main}
 ${info.about ? `<button type="button" class="info" popovertarget="about-${id}" aria-label="About ${esc(info.name)}">?</button>` : ""}
+${locked ? `<a class="up" href="${esc(locked.upgrade)}" aria-label="Upgrade to open ${esc(info.name)}">Upgrade</a>` : ""}
 ${hint}
 </li>`;
+  const action = locked
+    ? `<a class="button open" href="${esc(locked.upgrade)}">Upgrade to ${esc(TIERS[locked.tier].label)}</a>`
+    : `<a class="button open" href="${esc(href)}" target="_blank" rel="noopener">Open ${esc(info.name)}</a>`;
   const popover = info.about
     ? `<div id="about-${id}" class="about" popover>
 <div class="about-head"><h2>${esc(info.name)}</h2><button type="button" class="close" popovertarget="about-${id}" popovertargetaction="hide" aria-label="Close">×</button></div>
 ${info.what ? `<p class="muted">${esc(info.what)}</p>` : ""}
 <p class="explain">${esc(info.about)}</p>
-<a class="button open" href="${esc(href)}" target="_blank" rel="noopener">Open ${esc(info.name)}</a>
+${locked ? `<p class="muted explain">Part of ${esc(TIERS[locked.tier].label)}.</p>` : ""}
+${action}
 </div>`
     : "";
   return { row, popover };
@@ -283,33 +331,122 @@ function hostOf(url: string): string {
   }
 }
 
+function tierLine(tier: Tier): string {
+  return `<p class="tierline"><span>Your tier: <strong>${esc(TIERS[tier].label)}</strong></span>${isTopTier(tier) ? "" : `<a href="/upgrade">Upgrade</a>`}</p>`;
+}
+
 export function renderBifrost({
   nonce,
   modules,
   visits,
+  tier,
 }: {
   nonce: string;
   /** Every registered module and its origin. */
   modules: ReadonlyMap<string, string>;
   /** How often this user opened each module from here. */
   visits: Readonly<Record<string, number>>;
+  /** The user's tier now. */
+  tier: Tier;
 }): string {
-  const ordered = [...modules.keys()]
-    .map((key) => ({ key, info: moduleInfo(key), count: visits[key] ?? 0 }))
-    .sort((a, b) => b.count - a.count || a.info.name.localeCompare(b.info.name));
-  const own = ordered.map(({ key, info }) =>
-    bifrostRow(`m-${key}`, `/bifrost/go/${encodeURIComponent(key)}`, info, hostOf(modules.get(key) ?? "")),
-  );
+  const visible = [...modules.keys()]
+    .filter((key) => isVisible(tier, key))
+    .map((key) => ({ key, info: moduleInfo(key), count: visits[key] ?? 0 }));
+  const own = visible
+    .filter(({ key }) => canOpen(tier, key))
+    .sort((a, b) => b.count - a.count || a.info.name.localeCompare(b.info.name))
+    .map(({ key, info }) =>
+      bifrostRow(`m-${key}`, `/bifrost/go/${encodeURIComponent(key)}`, info, hostOf(modules.get(key) ?? "")),
+    );
+  const locked = visible
+    .filter(({ key }) => !canOpen(tier, key))
+    .sort((a, b) => a.info.name.localeCompare(b.info.name))
+    .map(({ key, info }) =>
+      bifrostRow(`m-${key}`, "", info, "", {
+        tier: moduleTier(key),
+        upgrade: `/upgrade?module=${encodeURIComponent(key)}`,
+      }),
+    );
   const outside = OUTSIDE_LINKS.map((link, i) => bifrostRow(`o-${i}`, link.url, link, hostOf(link.url)));
 
   const body = `${brand("Bifrost: every module of the Axis Suite")}
+${tierLine(tier)}
 <h2 class="section">Modules</h2>
-${own.length > 0 ? `<ul class="modules">${own.map((r) => r.row).join("")}</ul>` : `<p class="muted">No modules are installed yet.</p>`}
+${own.length > 0 ? `<ul class="modules">${own.map((r) => r.row).join("")}</ul>` : `<p class="muted">${modules.size > 0 ? "None of the installed modules is in your tier yet." : "No modules are installed yet."}</p>`}
+${
+  locked.length > 0
+    ? `<h2 class="section">Not in your tier</h2>
+<p class="muted section-note">A higher tier opens these.</p>
+<ul class="modules">${locked.map((r) => r.row).join("")}</ul>`
+    : ""
+}
 <h2 class="section">Also on this server</h2>
 <p class="muted section-note">These have sign-ins of their own.</p>
 <ul class="modules">${outside.map((r) => r.row).join("")}</ul>
 <a class="back" href="/">Back to Heimdall</a>
-${[...own, ...outside].map((r) => r.popover).join("")}`;
+${[...own, ...locked, ...outside].map((r) => r.popover).join("")}`;
 
   return page(nonce, "Bifrost · Heimdall", body, "", true);
+}
+
+export function renderUpgrade({
+  nonce,
+  modules,
+  tier,
+  module,
+}: {
+  nonce: string;
+  /** Every registered module and its origin. */
+  modules: ReadonlyMap<string, string>;
+  /** The user's tier now. */
+  tier: Tier;
+  /** The module that sent the user here, if any: installed, and one they may see. */
+  module?: string;
+}): string {
+  const installed = [...modules.keys()].filter((key) => isVisible(tier, key));
+  const namesIn = (t: Tier) =>
+    installed
+      .filter((key) => moduleTier(key) === t)
+      .map((key) => ({ key, name: moduleInfo(key).name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const wanted = module && !canOpen(tier, module) ? moduleTier(module) : undefined;
+
+  let lead: string;
+  if (module && wanted !== undefined) {
+    lead = `<strong>${esc(moduleInfo(module).name)}</strong> is part of ${esc(TIERS[wanted].label)}. You are on ${esc(TIERS[tier].label)}.`;
+  } else if (module) {
+    lead = `Your tier already opens <strong>${esc(moduleInfo(module).name)}</strong>.`;
+  } else if (tier === "admin") {
+    lead = "You are an admin.";
+  } else {
+    lead = `You are on <strong>${esc(TIERS[tier].label)}</strong>.`;
+  }
+
+  const above = tiersAbove(tier);
+  const cards = above.map((t) => {
+    const names = namesIn(t);
+    const list =
+      names.length > 0
+        ? `<ul>${names.map(({ key, name }) => `<li${key === module ? ' class="this"' : ""}>${esc(name)}</li>`).join("")}</ul>`
+        : `<p class="muted">No modules yet, coming soon.</p>`;
+    return `<li class="tier${t === wanted ? " wanted" : ""}">
+<div class="tier-head"><h2>${esc(TIERS[t].label)}</h2><span class="price">Free</span></div>
+<p class="promo">Free during the launch promotion</p>
+<p class="muted">${esc(TIERS[t].about)}</p>
+${list}
+<button type="button" disabled>Coming soon</button>
+</li>`;
+  });
+
+  const body = `${brand("Upgrade your tier")}
+<p class="lead">${lead}</p>
+${
+  above.length > 0
+    ? `<ul class="tiers">${cards.join("")}</ul>
+<p class="muted section-note">Each tier includes every module of the tiers below it. Upgrades open here soon, free for as long as the launch promotion lasts.</p>`
+    : `<p class="muted">${tier === "admin" ? "As an admin you have every module." : "You have the highest tier, with every module."}</p>`
+}
+<div class="links"><a class="back" href="/bifrost">Open Bifrost</a><a class="back" href="/">Back to Heimdall</a></div>`;
+
+  return page(nonce, "Upgrade · Heimdall", body, "", true);
 }
