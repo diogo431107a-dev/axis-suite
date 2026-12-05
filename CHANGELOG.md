@@ -4,6 +4,29 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.268 — 2026-12-04
+
+Saga 2.2.0: a companion can be renamed from its card on the Roster, keeping everything else, and two vices can't share a name. Nothing by hand.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.33  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 2.2.0   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.66  |
+
 ## 0.0.262 — 2026-12-04
 
 Saga 2.1.0: spells say what they do, and the battle log shows every change to HP. Choosing Spell explains the companion's school with its numbers, and outlined chips show Ward, Anthem, Guard, Weakened and Charmed. A knockout no longer costs XP; only a fall of the whole party does. Two companions can't share a name. Nothing by hand.

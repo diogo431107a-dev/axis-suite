@@ -4,7 +4,10 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+## 2.2.0 — 2026-12-04
+
 - **Minor:** A companion can be renamed: **Rename** on its card on the Roster. It keeps its levels, skills, XP and place in the party, and the new name follows the same rules as a new companion's. The Chronicle notes the change, and its older lines keep the old name.
+
 - **Fix:** A new vice can't take a name another vice already has (capitals don't matter), so the log can always tell their tithes apart. Vices that already share a name keep it.
 - **Fix:** Development only: Saga's account tests use a quick stand-in for password hashing, and the real hashing is checked once in its own test, so they run several times faster.
 
