@@ -4,6 +4,8 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+## 4.2.0 — 2026-12-05
+
 - **Minor:** Legacies: when you **Start over** with a hero that has beaten the first boss (the Cellar Meadows' sixth foe), you choose to keep it in the Hall of Fame as a legacy, frozen as it is, or to let it go. A kept hero stays beside your new one, and you can keep as many as you earn, one hero in play at a time. A hero that hasn't beaten the first boss leaves no legacy. The Hall of Fame marks your legacies _(your legacy)_, for you only.
 - **Minor:** The start-over screen asks for the new hero's name with an empty field, and asks what becomes of the old hero before **Begin**.
 - **Minor:** Removing a user from Heimdall no longer deletes their heroes: their legacies stay in the Hall of Fame with no owner, and so does their hero in play if it has beaten the first boss. Their saved game is deleted, and so is a hero in play that hasn't beaten it.

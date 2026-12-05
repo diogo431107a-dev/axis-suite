@@ -4,6 +4,29 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.285 — 2026-12-05
+
+Saga 4.2.0: legacies. Starting over with a hero that has beaten the first boss asks whether to keep it in the Hall of Fame as a legacy or let it go; a player keeps one hero in play and as many legacies as they earn. Removing a user from Heimdall no longer deletes their heroes from the Hall of Fame, only their saved game (and a hero in play that hadn't beaten the first boss). The owner's command line is gone. **By hand, optional:** `sudo rm /var/lib/saga/admin.token`.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.35  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 4.2.0   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.66  |
+
 ## 0.0.282 — 2026-12-05
 
 Saga 4.1.0: the Account page shows the Heimdall account you play as, and no longer links to Heimdall. **Start over** goes back to the hero screen, and the new hero takes your place in the Hall of Fame. Heroes can't be deleted from Saga any more, by players or with the owner's `remove` command: only removing a user from Heimdall deletes one. Nothing by hand.
