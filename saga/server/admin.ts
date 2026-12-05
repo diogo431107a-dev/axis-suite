@@ -10,8 +10,7 @@ import { join } from "node:path";
 
 const USAGE = `Commands (a player is named by their Heimdall username):
   players                        every player with a hero: their hero, level and fame
-  rename-hero <username> <name>  a new hero name, e.g. for a name that shouldn't be in the Hall of Fame
-  remove <username>              deletes the player's hero, their game and their place in the Hall of Fame`;
+  rename-hero <username> <name>  a new hero name, e.g. for a name that shouldn't be in the Hall of Fame`;
 
 function stateDir(): string {
   if (process.env.STATE_DIRECTORY) return process.env.STATE_DIRECTORY;
@@ -76,12 +75,6 @@ async function main(args: string[]) {
         heroName: string;
       };
       console.log(`${rest[0]}'s hero is now called ${p.heroName}.`);
-      return;
-    }
-    case "remove": {
-      if (!rest[0]) break;
-      await call("POST", "/admin/remove", { owner: rest[0] });
-      console.log(`Removed ${rest[0]}'s hero, with their game. Their Heimdall account stays.`);
       return;
     }
   }

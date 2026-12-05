@@ -10,9 +10,9 @@ import { render } from "./views.js";
    ===================================================================== */
 // Signing in is Heimdall's: a page without a Heimdall session goes there and comes back.
 // player: the signed-in player's hero ({ heroName, avatar }), or null before they have made one.
-// accountUrl: Heimdall, where they manage (and close) their session.
+// username: their Heimdall account, shown only on their own Account page.
 // rank: the player's place by fame, for the hero sheet. notice: a message shown under the top bar.
-export const account = { player: null, accountUrl: "", rank: null, rankAt: 0, notice: "", saveFailing: false };
+export const account = { player: null, username: "", rank: null, rankAt: 0, notice: "", saveFailing: false };
 
 /** Leaves for Heimdall's sign-in page, which brings the browser back here afterwards. */
 function goSignIn(loginUrl) {
@@ -187,7 +187,7 @@ export async function boot() {
     // storage unavailable: no notice
   }
   if (status !== 200) return showTrouble(data.error || "Saga can't be reached. Try again in a moment.");
-  account.accountUrl = data.accountUrl;
+  account.username = data.username;
   if (!data.hero) return showCreate(account.notice);
   account.player = data.hero;
   await loadGame();
@@ -208,22 +208,16 @@ export async function createHero(heroName, avatar) {
 }
 
 /* ---------- the account page ---------- */
-/** Deletes the hero with the game and its place in the Hall of Fame. Returns an error, or null. */
-export async function deleteHero() {
-  const { status, data } = await api("DELETE", "/hero");
-  if (status !== 204) return data.error || "Couldn't delete your hero.";
-  showCreate("Your hero and your game are gone. Farewell, hero.");
-  window.scrollTo(0, 0);
-  return null;
-}
-
-/** Starts over with a new hero: the saved game goes, the account stays. Returns an error, or null. */
+/**
+ * Starts over: a new hero takes the player's place, in the Hall of Fame too, and the server drops
+ * the old game in the same step. Returns an error to show, or null.
+ */
 export async function startOver(heroName, avatar) {
-  const hero = await api("PUT", "/hero", { heroName, avatar });
-  if (hero.status !== 200) return hero.data.error || "Couldn't make the new hero.";
-  const cleared = await api("DELETE", "/save");
-  if (cleared.status !== 204) return cleared.data.error || "Couldn't start over.";
-  account.player = hero.data;
+  // The old game is saved first, so no late save of it can land after the new hero's.
+  await saveNow();
+  const { status, data } = await api("PUT", "/hero", { heroName, avatar });
+  if (status !== 200) return data.error || "Couldn't make the new hero.";
+  account.player = data;
   newGame();
   offerOpening();
   render();

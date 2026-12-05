@@ -11,6 +11,9 @@ export const HERO_NAME_MAX = 40;
 // Use is recorded at most this often, so playing doesn't write the players table every second.
 const TOUCH_EVERY_MS = 60 * 60_000;
 
+// A hero is deleted only when its owner is removed from Heimdall: once a player has a name, they
+// stay in the Hall of Fame. Starting over replaces the hero.
+
 /** A request that can't be done, with the status and message the API answers with. */
 export class HeroError extends Error {
   readonly status: number;
@@ -101,23 +104,40 @@ export function createHeroes(db: DatabaseSync, now: () => number = Date.now) {
     return toHero(requireRow(owner));
   }
 
-  /** A new name and look for the owner's hero (starting over, or the owner's rename-hero). */
-  function setHero(owner: string, name: unknown, avatar: unknown): Hero {
+  /**
+   * Starting over: a new hero takes the owner's place, with a new name and look and no saved game.
+   * Their row in the Hall of Fame becomes the new hero's, and the old name is free for anyone.
+   * The new hero counts as made now, for ranking ties.
+   */
+  function startOver(owner: string, name: unknown, avatar: unknown): Hero {
     const row = requireRow(owner);
     const heroName = cleanHeroName(name);
     const look = checkAvatar(avatar);
     checkHeroFree(heroName, owner);
-    db.prepare("UPDATE players SET hero_name = ?, avatar = ? WHERE id = ?").run(heroName, look, row.id);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("UPDATE players SET hero_name = ?, avatar = ?, created_at = ? WHERE id = ?").run(
+        heroName,
+        look,
+        iso(),
+        row.id,
+      );
+      db.prepare("DELETE FROM saves WHERE player_id = ?").run(row.id);
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
     return toHero(requireRow(owner));
   }
 
+  /** The owner's command: a new name for someone's hero, e.g. one that shouldn't be in the Hall of Fame. The game stays. */
   function renameHero(owner: string, name: unknown): Hero {
-    return setHero(owner, name, requireRow(owner).avatar);
-  }
-
-  /** Deletes the owner's hero with its saved game and its place in the ranking. */
-  function deleteHero(owner: string) {
-    db.prepare("DELETE FROM players WHERE id = ?").run(requireRow(owner).id);
+    const row = requireRow(owner);
+    const heroName = cleanHeroName(name);
+    checkHeroFree(heroName, owner);
+    db.prepare("UPDATE players SET hero_name = ? WHERE id = ?").run(heroName, row.id);
+    return toHero(requireRow(owner));
   }
 
   /**
@@ -151,7 +171,7 @@ export function createHeroes(db: DatabaseSync, now: () => number = Date.now) {
     }[];
   }
 
-  return { heroOf, createHero, setHero, renameHero, deleteHero, removeUnknownOwners, listPlayers };
+  return { heroOf, createHero, startOver, renameHero, removeUnknownOwners, listPlayers };
 }
 
 export type Heroes = ReturnType<typeof createHeroes>;

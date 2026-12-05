@@ -112,8 +112,11 @@ describe("heroes", () => {
     const taken = refusal(() => heroes.createHero("bob", "ROWAN THE STEADFAST", "knight"));
     expect(taken.status).toBe(409);
     expect(heroes.heroOf("bob")).toBeNull();
-    // Keeping one's own name while changing the look is fine.
-    expect(heroes.setHero("ana", "rowan the steadfast", "ranger")).toMatchObject({ avatar: "ranger" });
+    // The owner may rename a hero, but not to another hero's name.
+    expect(refusal(() => heroes.renameHero("bob", "Rowan the steadfast")).status).toBe(404); // bob has no hero
+    hero("bob", "Bob");
+    expect(refusal(() => heroes.renameHero("bob", "Rowan the steadfast")).status).toBe(409);
+    expect(heroes.renameHero("ana", "Rowan the Steadfast II").heroName).toBe("Rowan the Steadfast II");
   });
 
   it(`allows names of up to ${HERO_NAME_MAX} letters`, () => {
@@ -152,17 +155,39 @@ describe("saves", () => {
   it("starts at revision 1 again after starting over", () => {
     const p = hero("ana");
     saves.save(p.id, 0, { v: 4 }, summary());
-    saves.clear(p.id);
+    heroes.startOver("ana", "Ana Again", "sage");
     expect(saves.load(p.id)).toBeNull();
+    // A tab still playing the old game saves as if it were the first save again.
     expect(saves.save(p.id, 1, { v: 4 }, summary())).toEqual({ ok: true, revision: 1 });
   });
+});
 
-  it("goes with the hero", () => {
-    const p = hero("ana");
-    saves.save(p.id, 0, { v: 4 }, summary());
-    heroes.deleteHero("ana");
-    expect(saves.load(p.id)).toBeNull();
-    expect(saves.ranking("fame").rows).toEqual([]);
+describe("starting over", () => {
+  it("puts the new hero in the player's one row of the Hall of Fame, with fresh numbers", () => {
+    const a = hero("prefsbs", "Prefsbs the First");
+    saves.save(a.id, 0, { v: 4 }, summary({ fame: 50, level: 9 }));
+    const b = heroes.startOver("prefsbs", "Prefsbs, Destroyer of Delayed Tasks", "mystic");
+    expect(b).toEqual({ id: a.id, heroName: "Prefsbs, Destroyer of Delayed Tasks", avatar: "mystic" });
+    expect(saves.load(a.id)).toBeNull();
+    expect(saves.ranking("fame", a.id).rows).toEqual([]); // no game until the page saves the new one
+    saves.save(a.id, 0, { v: 4 }, summary());
+    expect(saves.ranking("fame", a.id).rows.map((r) => [r.heroName, r.fame, r.you])).toEqual([
+      ["Prefsbs, Destroyer of Delayed Tasks", 0, true],
+    ]);
+  });
+
+  it("frees the old name, refuses another hero's, and may keep one's own", () => {
+    hero("ana", "Ana");
+    hero("bob", "Bob");
+    expect(refusal(() => heroes.startOver("ana", "BOB", "knight")).status).toBe(409);
+    expect(heroes.heroOf("ana")?.heroName).toBe("Ana"); // nothing changed
+    expect(heroes.startOver("ana", "ana", "ranger").heroName).toBe("ana");
+    heroes.startOver("ana", "Ana the Second", "ranger");
+    expect(heroes.startOver("bob", "Ana", "knight").heroName).toBe("Ana");
+  });
+
+  it("needs a hero to start over from", () => {
+    expect(refusal(() => heroes.startOver("nobody", "New", "knight")).status).toBe(404);
   });
 });
 

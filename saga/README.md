@@ -65,9 +65,9 @@ deploy/
 
 **New players** start with an empty roster, some gold and a starter bag. The camp asks for their first habit before they can fight.
 
-**The Hall of Fame** lists every hero, the top 100 by fame (ties by level) or by level (ties by fame), and a player also sees their own row below. Like everything in Saga, only signed-in users can see it. It shows heroes, never whose they are: a Heimdall username is half of someone's sign-in, so Saga never sends one to a page. With every save the page also sends the numbers the ranking sorts by (level, fame, furthest foe, dragons). The server keeps them in columns next to the game, so ranking never needs to read the saved games.
+**The Hall of Fame** lists every hero, the top 100 by fame (ties by level) or by level (ties by fame), and a player also sees their own row below. Like everything in Saga, only signed-in users can see it. It shows heroes, never whose they are: a Heimdall username is half of someone's sign-in, so the only username Saga ever sends to a page is the player's own, for their Account page. With every save the page also sends the numbers the ranking sorts by (level, fame, furthest foe, dragons). The server keeps them in columns next to the game, so ranking never needs to read the saved games.
 
-**Players and heroes.** Who is signed in comes from Heimdall, on every request; Saga has no accounts, passwords or sessions of its own. A player's first visit asks for their hero: a name of up to 40 letters, unique in any case (_Prefsbs, Destroyer of Delayed Tasks_), and a look. From the Account page a player can start over with a new hero, or delete their hero with its game. Signing in and out happens in Heimdall, which the Account page links to. When a user is removed from Heimdall, their hero and game are deleted the next time Saga starts, as in every module.
+**Players and heroes.** Who is signed in comes from Heimdall, on every request; Saga has no accounts, passwords or sessions of its own. A player's first visit asks for their hero: a name of up to 40 letters, unique in any case (_Prefsbs, Destroyer of Delayed Tasks_), and a look. The Account page shows which Heimdall account the hero belongs to; signing in and out happens in Heimdall. **Start over** goes back to the hero screen: a new hero, with a new name and look, takes the player's one row in the Hall of Fame, and the old game goes, with the old name free for anyone. Nothing in Saga deletes a hero: once a player has a name, they stay in the Hall of Fame. Only removing a user from Heimdall deletes their hero and game, the next time Saga starts, as in every module.
 
 ## The owner's commands
 
@@ -76,7 +76,6 @@ On the server, as root:
 ```bash
 sudo node /opt/saga/dist/server/admin.js players              # every player with a hero: their Heimdall username, hero, level, fame
 sudo node /opt/saga/dist/server/admin.js rename-hero ana Ana the Bold   # e.g. a name that shouldn't be in the Hall of Fame
-sudo node /opt/saga/dist/server/admin.js remove ana           # their hero, game and place in the Hall of Fame; the Heimdall account stays
 ```
 
 The commands ask the running service, which is the only thing that writes the database. On every start, the service writes a fresh token to `/var/lib/saga/admin.token`, and only root can read that file. The commands send that token to `http://127.0.0.1:3011/admin/…`. Caddy forwards only `/api`, so these routes can't be reached from outside.

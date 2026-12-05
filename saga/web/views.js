@@ -3,7 +3,7 @@ import { account, refreshRank } from "./net.js";
 import { startScene, stopScene } from "./scene.js";
 import { hydrate } from "./sprites.js";
 import { state } from "./state.js";
-import { accountView, troubleView, welcomeView } from "./views/account.js";
+import { accountView, startOverView, troubleView, welcomeView } from "./views/account.js";
 import { bestiaryView } from "./views/bestiary.js";
 import { campView } from "./views/camp.js";
 import { fameView, showRanking } from "./views/fame.js";
@@ -67,6 +67,7 @@ export function debugStrip() {
 export const VIEWS = {
   welcome: welcomeView,
   trouble: troubleView,
+  startover: startOverView,
   account: accountView,
   camp: campView,
   roster: rosterView,
@@ -79,8 +80,8 @@ export const VIEWS = {
 };
 export function render() {
   const view = state.ui.view;
-  // The hero creation and the trouble page come before any game, so they have no top bar.
-  const bare = view === "welcome" || view === "trouble" || !account.player;
+  // The hero screen and the trouble page stand apart from the game, so they have no top bar.
+  const bare = view === "welcome" || view === "startover" || view === "trouble" || !account.player;
   app.innerHTML = (bare ? "" : header() + noticeBar()) + VIEWS[view]() + (bare ? "" : debugStrip());
   hydrate(app);
   if (inBattle()) {
