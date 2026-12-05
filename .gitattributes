@@ -1,5 +1,7 @@
-* text=auto
-# Read by Linux tools on the server, so they must keep LF even in a Windows checkout.
+# Every text file has LF line endings, in the repository and in every checkout, Windows included,
+# so Prettier (which expects LF) passes everywhere.
+* text=auto eol=lf
+# Read by Linux tools on the server: they need LF whatever the line above says.
 *.sh text eol=lf
 *.service text eol=lf
 *.caddy text eol=lf

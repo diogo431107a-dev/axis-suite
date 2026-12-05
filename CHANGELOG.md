@@ -4,6 +4,8 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+- Development only: files have LF line endings in every checkout, Windows included, so `pnpm check` passes on Windows too. Nothing changes on a server.
+
 ## 0.0.285 — 2026-12-05
 
 Saga 4.2.0: legacies. Starting over with a hero that has beaten the first boss asks whether to keep it in the Hall of Fame as a legacy or let it go; a player keeps one hero in play and as many legacies as they earn. Removing a user from Heimdall no longer deletes their heroes from the Hall of Fame, only their saved game (and a hero in play that hadn't beaten the first boss). The owner's command line is gone. **By hand, optional:** `sudo rm /var/lib/saga/admin.token`.

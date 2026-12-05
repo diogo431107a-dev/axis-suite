@@ -49,4 +49,4 @@ Each module, and the suite as a whole, has its own version and `CHANGELOG.md` (s
 
 ## Before committing
 
-`pnpm check` and `pnpm build` from the root. On Windows, Prettier reports every file because the checkout has CRLF line endings (CI on Linux does not); check changed files with `npx prettier --check --end-of-line auto <files>` instead.
+`pnpm check` and `pnpm build` from the root. Every checkout has LF line endings, Windows included (`.gitattributes`), so write files with LF.
