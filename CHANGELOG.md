@@ -4,6 +4,29 @@ The Axis Suite as a whole, newest first: each version says which version of ever
 
 ## Unreleased
 
+## 0.0.276 — 2026-12-05
+
+Saga 3.0.1: **Sign out** now really ends the session, so reloading the page no longer signs you back in. Saga's code is split into smaller files by topic, with nothing changed in play. Nothing by hand.
+
+| Module     | Version |
+| ---------- | ------- |
+| Heimdall   | 0.0.33  |
+| Loggbok    | 0.0.18  |
+| Yggdrasil  | 1.3.0   |
+| Janus      | 0.0.9   |
+| Papyrus    | 0.0.9   |
+| Vinr       | 0.0.8   |
+| Chronos    | 0.0.9   |
+| Valkyrie   | 0.0.8   |
+| Althing    | 0.0.6   |
+| Mimir      | 0.0.8   |
+| Urd        | 2.1.1   |
+| Saga       | 3.0.1   |
+| Star       | 0.0.6   |
+| Fafnir     | 2.1.0   |
+| Tyr        | 0.0.10  |
+| Valhalla 2 | 0.0.66  |
+
 ## 0.0.271 — 2026-12-04
 
 Saga 3.0.0: a turn of battle is planned first, companion by companion with keys (A, S, I, G, Space, P, N, Enter, R), then played out in party order before the foe's turn. Giants, dragons and bosses from tier II on gather their strength every third turn and hit far harder the next. Nothing by hand.
