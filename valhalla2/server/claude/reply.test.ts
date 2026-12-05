@@ -86,9 +86,16 @@ describe("the request that goes out", () => {
   });
 
   it("asks for a fallback model when the companion allows one", () => {
-    const request = requestFor(system, [said], { ...DEFAULT_SETTINGS, fallbacks: true });
+    const request = requestFor(system, [said], { ...DEFAULT_SETTINGS, model: "claude-sonnet-5-5", fallbacks: true });
     expect(request.fallbacks).toBe("default");
     expect(request.betas).toEqual(["thinking-binding-controls-2026-08-01", "server-side-fallback-2026-07-01"]);
+  });
+
+  // The API has no fallback for Haiku: asking for one changes nothing, so it isn't sent.
+  it("asks for none on Haiku, even when the companion allows one", () => {
+    const request = requestFor(system, [said], { ...DEFAULT_SETTINGS, model: "claude-haiku-5-5", fallbacks: true });
+    expect(request.fallbacks).toBeUndefined();
+    expect(request.betas).toEqual(["thinking-binding-controls-2026-08-01"]);
   });
 
   it("asks for none when it doesn't", () => {
