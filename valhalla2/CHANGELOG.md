@@ -4,6 +4,8 @@ What changed in Valhalla 2, newest first. Each version is tagged in git as `valh
 
 ## Unreleased
 
+## 0.0.71 — 2026-12-05
+
 - A Haiku chat no longer asks the API for a fallback model, which it doesn't have. Nothing changes in
   what you get back.
 
