@@ -790,6 +790,11 @@ export const TITLE_LADDER = [
 
 /** The longest hero name, in letters. Keep in step with HERO_NAME_MAX in server/heroes.ts. */
 export const HERO_NAME_MAX = 40;
+/**
+ * The furthest foe a hero must have reached to stay in the Hall of Fame as a legacy when its player
+ * starts over: past Tier I's boss. Keep in step with LEGACY_FRONT in server/heroes.ts.
+ */
+export const LEGACY_FRONT = 6;
 
 // Hero looks for character creation. Cosmetic only: each is the hero grid with its own colours and prop.
 export const AVATARS = [

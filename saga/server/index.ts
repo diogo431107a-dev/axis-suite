@@ -1,10 +1,7 @@
-import express, { type NextFunction, type Request, type Response } from "express";
+import express, { type Request, type Response } from "express";
 import { heimdallAuth, knownUsers } from "@axis-suite/heimdall-client/server";
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { HeroError, createHeroes, type Hero } from "./heroes.ts";
-import { STATE_DIR, openDatabase } from "./db.ts";
+import { openDatabase } from "./db.ts";
 import { createSaves, parseState, parseSummary } from "./saves.ts";
 
 const HOST = process.env.HOST ?? "127.0.0.1";
@@ -14,22 +11,21 @@ const db = openDatabase();
 const heroes = createHeroes(db);
 const saves = createSaves(db);
 
-// The heroes of users removed from Heimdall go for good at start-up, with their games; the
-// installer restarts this service when Heimdall's list of users changes. VACUUM gives the space
-// back to the disk.
+// Users removed from Heimdall are forgotten at start-up; the installer restarts this service when
+// Heimdall's list of users changes. Their games go, and their heroes stay in the Hall of Fame with
+// no owner, apart from one in play that hadn't beaten the first boss. VACUUM gives the space back
+// to the disk.
 const known = knownUsers();
 if (known) {
-  const removed = heroes.removeUnknownOwners(known);
-  for (const { owner, heroName } of removed) {
-    console.log(`Deleted ${heroName}, the hero of ${owner}, who is no longer a Heimdall user`);
+  const forgotten = heroes.removeUnknownOwners(known);
+  for (const { owner, kept, deleted } of forgotten) {
+    const parts = [];
+    if (kept.length > 0) parts.push(`${kept.join(", ")} stay in the Hall of Fame`);
+    if (deleted.length > 0) parts.push(`${deleted.join(", ")} was deleted, not past the first boss`);
+    console.log(`Forgot ${owner}, no longer a Heimdall user: ${parts.join("; ")}`);
   }
-  if (removed.length > 0) db.exec("VACUUM");
+  if (forgotten.length > 0) db.exec("VACUUM");
 }
-
-// The owner's command line (server/admin.ts) proves itself with this token, made new on every
-// start. Only root and this service can read the file.
-const ADMIN_TOKEN = randomBytes(32).toString("hex");
-writeFileSync(join(STATE_DIR, "admin.token"), ADMIN_TOKEN + "\n", { mode: 0o600 });
 
 const auth = heimdallAuth();
 const app = express();
@@ -81,22 +77,30 @@ app.post("/api/hero", (req, res) => {
 });
 
 // Starting over: a new hero, with a new name and look, takes the player's place, and the game goes.
-// There is no deleting a hero: it goes only when its owner is removed from Heimdall.
+// The old hero stays in the Hall of Fame as a legacy if the player asks and it is past the first
+// boss. There is no deleting a hero.
 app.put("/api/hero", (req, res) => {
-  const { heroName, avatar } = (req.body ?? {}) as { heroName?: unknown; avatar?: unknown };
+  const { heroName, avatar, keepLegacy } = (req.body ?? {}) as {
+    heroName?: unknown;
+    avatar?: unknown;
+    keepLegacy?: unknown;
+  };
+  if (typeof keepLegacy !== "boolean") {
+    return void res.status(400).json({ error: "Expected { heroName, avatar, keepLegacy }" });
+  }
   try {
-    const hero = heroes.startOver(owner(req), heroName, avatar);
-    console.log(`${owner(req)} started over as ${hero.heroName}`);
+    const hero = heroes.startOver(owner(req), heroName, avatar, keepLegacy);
+    console.log(`${owner(req)} started over as ${hero.heroName}${keepLegacy ? ", keeping a legacy" : ""}`);
     res.json(heroView(hero));
   } catch (err) {
     fail(res, err);
   }
 });
 
-// The Hall of Fame. A player with a hero also gets their own row.
+// The Hall of Fame. A player with a hero also gets their own row, and their legacies are marked.
 app.get("/api/ranking", (req, res) => {
   const by = req.query.by === "level" ? "level" : "fame";
-  res.json(saves.ranking(by, heroes.heroOf(owner(req))?.id));
+  res.json(saves.ranking(by, owner(req)));
 });
 
 /** The player's hero, or a 409 asking the page to make one first. */
@@ -135,43 +139,14 @@ app.put("/api/save", (req, res) => {
   if (!hero) return;
   const result = saves.save(hero.id, baseRevision, game, numbers);
   if (result.ok) return void res.json({ revision: result.revision });
-  res.status(409).json({ error: "This game was saved from somewhere else", ...withHero(result.current, hero) });
+  // Saved from another tab or device first, or started over there (no game yet).
+  res
+    .status(409)
+    .json({ error: "This game was saved from somewhere else", ...(result.current && withHero(result.current, hero)) });
 });
 
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
-});
-
-// ---- The owner's commands ----------------------------------------------------------------------
-
-const isLoopback = (addr: string | undefined) => addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1";
-
-// Only for server/admin.ts on this machine. Caddy forwards only /api, and the token proves the
-// caller could read the token file, which takes root.
-function adminOnly(req: Request, res: Response, next: NextFunction) {
-  const given = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer /, ""));
-  const expected = Buffer.from(ADMIN_TOKEN);
-  const ok =
-    isLoopback(req.socket.remoteAddress) &&
-    !req.headers["x-forwarded-for"] &&
-    given.length === expected.length &&
-    timingSafeEqual(given, expected);
-  if (!ok) return void res.status(403).json({ error: "Forbidden" });
-  next();
-}
-
-app.use("/admin", adminOnly, express.json());
-
-app.get("/admin/players", (_req, res) => {
-  res.json(heroes.listPlayers());
-});
-app.post("/admin/rename-hero", (req, res) => {
-  try {
-    const { owner, name } = req.body as { owner: string; name: string };
-    res.json(heroView(heroes.renameHero(String(owner), name)));
-  } catch (err) {
-    fail(res, err);
-  }
 });
 
 // Express 5 hands a failure to listen (e.g. the port is taken) to this callback. Exiting with an

@@ -4,15 +4,15 @@ import { state } from "../state.js";
 import { render } from "../views.js";
 import { esc } from "./parts.js";
 
-// The Hall of Fame: every player's hero, ranked, loaded from the server (state.ui.ranking). It shows
-// only heroes, never whose they are.
+// The Hall of Fame: every hero, legacies too, ranked, loaded from the server (state.ui.ranking). It
+// shows only heroes, never whose they are; the player's own are marked.
 export function fameView() {
   const s = state,
     by = s.ui.rankBy || "fame",
     r = s.ui.ranking;
   const row = (r) => `<tr class="${r.you ? "you" : ""}">
           <td class="num">${r.rank}</td>
-          <td><span class="rank-who"><canvas class="px" data-sprite="avatar:${esc(r.avatar)}" data-s="2"></canvas><span><b>${esc(r.heroName)}</b>${r.you ? " (you)" : ""}<span class="t">${esc(fameTitle({ ...r, name: r.heroName }))}</span></span></span></td>
+          <td><span class="rank-who"><canvas class="px" data-sprite="avatar:${esc(r.avatar)}" data-s="2"></canvas><span><b>${esc(r.heroName)}</b>${r.you ? " (you)" : r.yours ? " (your legacy)" : ""}<span class="t">${esc(fameTitle({ ...r, name: r.heroName }))}</span></span></span></td>
           <td class="r num">${r.fame}</td>
           <td class="r num">${r.level}</td>
           <td>${esc(regionReached(r.front))}</td>

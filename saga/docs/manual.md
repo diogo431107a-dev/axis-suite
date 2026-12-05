@@ -188,7 +188,7 @@ Eight regions, six foes each, the last of each being a boss:
 
 After the Elder Dragon, the road starts again, one star stronger.
 
-**Fame** comes from foes defeated, and bigger foes are worth far more. **Level** comes from the attribute sheet. The Hall of Fame ranks every hero by either. Only players signed in to the suite can see it, and it shows each hero's name, never who plays them. Fame also earns the hero's title.
+**Fame** comes from foes defeated, and bigger foes are worth far more. **Level** comes from the attribute sheet. The Hall of Fame ranks every hero by either. Only players signed in to the suite can see it, and it shows each hero's name, never who plays them. When you start over with a hero that has beaten the Cellar Meadows' boss, you may keep it there as a legacy, frozen as it is, beside your new hero; a hero that hasn't leaves no legacy. Fame also earns the hero's title.
 
 ## Part 2: Behind the scenes
 

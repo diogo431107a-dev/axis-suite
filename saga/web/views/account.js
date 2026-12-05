@@ -1,4 +1,4 @@
-import { AVATARS, HERO_NAME_MAX } from "../data.js";
+import { AVATARS, HERO_NAME_MAX, LEGACY_FRONT } from "../data.js";
 import { account } from "../net.js";
 import { volume } from "../sound.js";
 import { state } from "../state.js";
@@ -7,6 +7,9 @@ import { esc, noticeBar } from "./parts.js";
 // The hero screen (the first visit, and starting over), the page for when Saga can't load, and the
 // Account page. Signing in and out is Heimdall's, and so is removing a player: there is no deleting
 // a hero here.
+
+/** Whether the hero in play has beaten the first boss, and so may stay as a legacy. */
+const earnedLegacy = () => state.frontIndex >= LEGACY_FRONT;
 
 // The hero looks to pick from.
 function avatarPicker(pick) {
@@ -26,6 +29,22 @@ function heroNameField(id, label, value = "") {
   </div>`;
 }
 
+// Starting over with a hero past the first boss: keep it in the Hall of Fame as a legacy, or let it
+// go. Neither is chosen beforehand, so the player has to answer. Before the boss there is no choice.
+function legacyChoice(p) {
+  const name = esc(p.heroName);
+  if (!earnedLegacy()) {
+    return `<p class="page-sub">${name} hasn't beaten the Cellar Meadows' boss, so it leaves no legacy: your new hero takes its place in the Hall of Fame.</p>`;
+  }
+  return `<fieldset class="field legacy-pick">
+    <span>What becomes of ${name}?</span>
+    <label><input type="radio" name="legacy" value="keep" required>
+      <span><b>Keep ${name} in the Hall of Fame as a legacy.</b> It stays there as it is now, and your new hero gets a row of its own.</span></label>
+    <label><input type="radio" name="legacy" value="go" required>
+      <span><b>Let ${name} go.</b> Your new hero takes its row and starts from nothing. For a game that was only a try.</span></label>
+  </fieldset>`;
+}
+
 // The hero screen. On a player's first visit they name their hero; starting over, a new hero takes
 // the old one's place, and the old game stays until Begin. Errors are written into the form's
 // .form-err in place, so what was typed stays.
@@ -39,10 +58,11 @@ function heroScreen(again) {
       <form id="${again ? "hero-form" : "create-hero-form"}" class="welcome-form" autocomplete="off">
         <p class="page-sub">${
           again
-            ? `A new hero starts from nothing: every companion, vice, task, item, foe and point of fame goes. The new hero takes ${esc(p.heroName)}'s place in the Hall of Fame.`
+            ? "A new hero starts from nothing: every companion, vice, task, item, foe and point of fame goes."
             : "Choose the name the Hall of Fame will remember. It is all anyone else sees of you here."
         }</p>
-        ${heroNameField("c-hero", "Hero name", again ? p.heroName : "")}
+        ${again ? legacyChoice(p) : ""}
+        ${heroNameField("c-hero", again ? "New hero name" : "Hero name")}
         ${avatarPicker(again ? p.avatar : "knight")}
         <span class="form-err" role="alert"></span>
         <div class="form-actions">${
@@ -83,7 +103,7 @@ export function accountView() {
       <h2 class="sect">Start over</h2>
       ${
         state.ui.confirmReset
-          ? `<div class="inn-row"><p class="inn-text">Every companion, vice, task, item, foe and point of fame goes, and a new hero takes ${esc(p.heroName)}'s place in the Hall of Fame. Next you choose the new hero's name and look; until you press Begin, nothing is lost.</p>
+          ? `<div class="inn-row"><p class="inn-text">Every companion, vice, task, item, foe and point of fame goes, and a new hero takes ${esc(p.heroName)}'s place.${earnedLegacy() ? ` ${esc(p.heroName)} has beaten the first boss, so you may keep it in the Hall of Fame as a legacy.` : ""} Next you choose the new hero's name and look; until you press Begin, nothing is lost.</p>
           <div class="form-actions"><button class="btn small" data-action="cancelReset">Keep my game</button>
           <button class="btn small danger" data-action="startOver">Start over</button></div></div>`
           : `<div class="inn-row"><p class="inn-text">Leave this game behind and begin again with a new hero.</p>

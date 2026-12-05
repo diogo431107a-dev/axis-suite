@@ -120,7 +120,7 @@ async function saveNow(keepalive = false) {
       savedJson = json;
       account.saveFailing = false;
     } else if (res.status === 409 && data.code === "no-hero") {
-      reloadWith("This hero was deleted on another device or tab.");
+      reloadWith("This hero is no longer in play.");
     } else if (res.status === 409) {
       // Another tab or device saved first. Its game is the one that counts.
       reloadWith("This game was played on another device or tab. Showing the latest.");
@@ -209,13 +209,14 @@ export async function createHero(heroName, avatar) {
 
 /* ---------- the account page ---------- */
 /**
- * Starts over: a new hero takes the player's place, in the Hall of Fame too, and the server drops
- * the old game in the same step. Returns an error to show, or null.
+ * Starts over: a new hero takes the player's place, and the server drops the old game in the same
+ * step. With `keepLegacy` the old hero stays in the Hall of Fame as a legacy (only one past the
+ * first boss may); otherwise the new hero takes its row. Returns an error to show, or null.
  */
-export async function startOver(heroName, avatar) {
+export async function startOver(heroName, avatar, keepLegacy) {
   // The old game is saved first, so no late save of it can land after the new hero's.
   await saveNow();
-  const { status, data } = await api("PUT", "/hero", { heroName, avatar });
+  const { status, data } = await api("PUT", "/hero", { heroName, avatar, keepLegacy });
   if (status !== 200) return data.error || "Couldn't make the new hero.";
   account.player = data;
   newGame();
