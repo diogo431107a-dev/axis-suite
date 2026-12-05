@@ -538,7 +538,7 @@ export function addViceForm() {
     <form id="vice-form" class="add-form" autocomplete="off">
       <div class="field">
         <label for="vf-name">Bad habit</label>
-        <input class="text-in" id="vf-name" name="name" maxlength="40" placeholder="e.g. Late-night snacking">
+        <input class="text-in" id="vf-name" name="name" maxlength="${TUNE.nameMax}" placeholder="e.g. Late-night snacking">
       </div>
       <div class="field">
         <span>Each time it is paid</span>

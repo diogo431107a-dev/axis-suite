@@ -202,6 +202,24 @@ describe("the road", () => {
   });
 });
 
+describe("a vice's name", () => {
+  it("can't be one another vice has, case and spaces ignored", () => {
+    const s = seed();
+    expect(addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 })).toBeTruthy();
+    expect(addVice(s, { name: " SMOKING ", attr: "mind", cost: 5, drain: 1 })).toBeNull();
+    expect(s.vices.length).toBe(1);
+  });
+
+  it("is free again once its vice is deleted, and may match a companion's", () => {
+    const s = seed();
+    const v = addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 });
+    removeVice(s, v.id);
+    expect(addVice(s, { name: "Smoking", attr: "body", cost: 10, drain: 2 })).toBeTruthy();
+    addHabit(s, { name: "Doomscrolling", attr: "mind" });
+    expect(addVice(s, { name: "Doomscrolling", attr: "mind", cost: 10, drain: 2 })).toBeTruthy();
+  });
+});
+
 describe("logging a vice", () => {
   it("says beforehand what it will take", () => {
     const s = seed();

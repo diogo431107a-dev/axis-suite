@@ -424,7 +424,11 @@ app.addEventListener("submit", (e) => {
     joinParty(state, h.id); // with the party full, the new companion waits on the bench
   } else if (f.id === "vice-form") {
     const attr = (f.querySelector('input[name="attr"]:checked') || {}).value || "body";
-    addVice(state, { name, attr, drain: +f.elements.drain.value, cost: +f.elements.cost.value });
+    const v = addVice(state, { name, attr, drain: +f.elements.drain.value, cost: +f.elements.cost.value });
+    if (!v) {
+      showFormErr(f, `${name} is already named a vice. Give this one another name.`);
+      return;
+    }
     state.ui.addingVice = false;
     if (state.ui.filter !== attr) state.ui.filter = "all";
   } else if (f.id === "task-form") {

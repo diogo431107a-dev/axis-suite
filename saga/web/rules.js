@@ -954,7 +954,15 @@ export function viceNow(v, now = Date.now()) {
   const m = Math.pow(TUNE.vice.growth, viceRecent(v, now));
   return { cost: Math.round(v.cost * m), drain: Math.max(1, Math.round(v.drain * m)) };
 }
+// Two vices can't share a name (case ignored), or the log couldn't tell their tithes apart.
+export const viceNameTaken = (s, name) => {
+  const n = String(name).trim().toLowerCase();
+  return s.vices.some((v) => v.name.trim().toLowerCase() === n);
+};
+// Returns null when the name is already taken.
 export function addVice(s, { name, attr, cost, drain }) {
+  name = cleanName(name);
+  if (viceNameTaken(s, name)) return null;
   const v = { id: "v" + s.nextVid++, name, attr, cost, drain, count: 0, times: [] };
   s.vices.push(v);
   addLog(s, `${name} is named a vice.`);
