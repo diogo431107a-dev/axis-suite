@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openDatabase } from "./db.ts";
-import { HERO_NAME_MAX, HeroError, createHeroes, type Heroes } from "./heroes.ts";
+import { HERO_NAME_MAX, HeroError, LEGACY_FRONT, createHeroes, type Heroes } from "./heroes.ts";
 import { RANKING_SIZE, createSaves, type Saves, type Summary } from "./saves.ts";
 
 let db: DatabaseSync;
@@ -85,11 +85,50 @@ describe("the database", () => {
       .map((t) => t.name)
       .sort();
     expect(tables).toEqual(["players", "saves"]);
-    expect(migrated.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+    expect(migrated.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
     expect(migrated.prepare("SELECT count(*) AS n FROM players").get()).toEqual({ n: 0 });
     expect(migrated.prepare("SELECT count(*) AS n FROM saves").get()).toEqual({ n: 0 });
     // The new hero table works.
     createHeroes(migrated).createHero("prefsbs", "Ana", "sage");
+    migrated.close();
+  });
+
+  it("keeps every hero in play, with its game and record, when legacies arrive", () => {
+    dir = mkdtempSync(join(tmpdir(), "saga-"));
+    const file = join(dir, "saga.db");
+    // Schema v2: two heroes, one with a saved game and one without.
+    const v2 = new DatabaseSync(file);
+    v2.exec(`
+      PRAGMA user_version = 2;
+      CREATE TABLE players (id INTEGER PRIMARY KEY, owner TEXT NOT NULL UNIQUE,
+        hero_name TEXT NOT NULL UNIQUE COLLATE NOCASE, avatar TEXT NOT NULL, created_at TEXT NOT NULL, last_seen_at TEXT);
+      CREATE TABLE saves (player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL, game_version INTEGER NOT NULL, state TEXT NOT NULL, updated_at TEXT NOT NULL,
+        level INTEGER NOT NULL, fame INTEGER NOT NULL, front_index INTEGER NOT NULL, dragon_kills INTEGER NOT NULL,
+        dragon_kinds INTEGER NOT NULL, loops INTEGER NOT NULL, habit_count INTEGER NOT NULL);
+      CREATE INDEX saves_by_fame ON saves (fame DESC, level DESC);
+      CREATE INDEX saves_by_level ON saves (level DESC, fame DESC);
+      INSERT INTO players VALUES (7, 'odin', 'Odin the Wise', 'sage', '2026-11-01', '2026-11-02');
+      INSERT INTO players VALUES (8, 'freya', 'Freya', 'ranger', '2026-11-03', NULL);
+      INSERT INTO saves VALUES (7, 12, 9, '{"v":9,"gold":5}', '2026-11-02', 4, 30, 8, 1, 1, 0, 3);
+    `);
+    v2.close();
+
+    const migrated = openDatabase(file);
+    expect(migrated.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    expect(migrated.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    const h = createHeroes(migrated);
+    const s = createSaves(migrated);
+    expect(h.heroOf("odin")).toEqual({ id: 7, heroName: "Odin the Wise", avatar: "sage" });
+    expect(h.heroOf("freya")).toEqual({ id: 8, heroName: "Freya", avatar: "ranger" });
+    expect(s.load(7)).toEqual({ revision: 12, state: { v: 9, gold: 5 } });
+    expect(s.load(8)).toBeNull();
+    expect(s.ranking("fame", "odin").rows.map((r) => [r.heroName, r.level, r.fame, r.front, r.you])).toEqual([
+      ["Odin the Wise", 4, 30, 8, true],
+      ["Freya", 1, 0, 0, false],
+    ]);
+    // The game still belongs to its hero.
+    expect(s.save(7, 12, { v: 9 }, summary({ fame: 31 }))).toEqual({ ok: true, revision: 13 });
     migrated.close();
   });
 });
@@ -112,11 +151,6 @@ describe("heroes", () => {
     const taken = refusal(() => heroes.createHero("bob", "ROWAN THE STEADFAST", "knight"));
     expect(taken.status).toBe(409);
     expect(heroes.heroOf("bob")).toBeNull();
-    // The owner may rename a hero, but not to another hero's name.
-    expect(refusal(() => heroes.renameHero("bob", "Rowan the steadfast")).status).toBe(404); // bob has no hero
-    hero("bob", "Bob");
-    expect(refusal(() => heroes.renameHero("bob", "Rowan the steadfast")).status).toBe(409);
-    expect(heroes.renameHero("ana", "Rowan the Steadfast II").heroName).toBe("Rowan the Steadfast II");
   });
 
   it(`allows names of up to ${HERO_NAME_MAX} letters`, () => {
@@ -124,17 +158,6 @@ describe("heroes", () => {
     expect(refusal(() => heroes.createHero("bob", "x".repeat(HERO_NAME_MAX + 1), "knight")).status).toBe(400);
     expect(refusal(() => heroes.createHero("bob", "   ", "knight")).status).toBe(400);
     expect(refusal(() => heroes.createHero("bob", "Bob", "dragon")).status).toBe(400);
-  });
-
-  it("deletes the heroes of users no longer in Heimdall, with their games", () => {
-    const a = hero("ana", "Ana");
-    const b = hero("bob", "Bob");
-    saves.save(a.id, 0, { v: 7 }, summary());
-    saves.save(b.id, 0, { v: 7 }, summary());
-    expect(heroes.removeUnknownOwners(new Set(["ana", "cyd"]))).toEqual([{ owner: "bob", heroName: "Bob" }]);
-    expect(heroes.heroOf("bob")).toBeNull();
-    expect(saves.load(b.id)).toBeNull();
-    expect(saves.load(a.id)).not.toBeNull();
   });
 });
 
@@ -152,42 +175,168 @@ describe("saves", () => {
     expect(saves.save(p.id, 0, { v: 4, gold: 99 }, summary())).toMatchObject({ ok: false });
   });
 
-  it("starts at revision 1 again after starting over", () => {
+  it("refuses a tab still playing the old game after starting over", () => {
     const p = hero("ana");
     saves.save(p.id, 0, { v: 4 }, summary());
-    heroes.startOver("ana", "Ana Again", "sage");
+    heroes.startOver("ana", "Ana Again", "sage", false);
     expect(saves.load(p.id)).toBeNull();
-    // A tab still playing the old game saves as if it were the first save again.
-    expect(saves.save(p.id, 1, { v: 4 }, summary())).toEqual({ ok: true, revision: 1 });
+    expect(saves.save(p.id, 1, { v: 4 }, summary({ fame: 99 }))).toEqual({ ok: false, current: null });
+    expect(saves.ranking("fame", "ana").you).toMatchObject({ heroName: "Ana Again", fame: 0 });
+    // The new hero's game starts at revision 1.
+    expect(saves.save(p.id, 0, { v: 4 }, summary())).toEqual({ ok: true, revision: 1 });
+  });
+
+  it("keeps the numbers on the hero's record", () => {
+    const p = hero("ana");
+    saves.save(p.id, 0, { v: 4 }, summary({ level: 3, fame: 7, front: 2, dragonKills: 1, dragonKinds: 1, loops: 0 }));
+    expect(saves.ranking("level").rows[0]).toMatchObject({ level: 3, fame: 7, front: 2, dragonKills: 1 });
+    // A refused save changes nothing.
+    saves.save(p.id, 0, { v: 4 }, summary({ level: 50 }));
+    expect(saves.ranking("level").rows[0]).toMatchObject({ level: 3 });
   });
 });
 
+/** Plays the owner's hero in play up to `front`, the furthest foe reached. */
+function playTo(owner: string, front: number, s: Partial<Summary> = {}) {
+  const h = heroes.heroOf(owner)!;
+  const current = saves.load(h.id);
+  const result = saves.save(h.id, current?.revision ?? 0, { v: 4 }, summary({ front, ...s }));
+  expect(result.ok).toBe(true);
+}
+
+const rowsOf = (owner?: string) =>
+  saves.ranking("fame", owner).rows.map((r) => [r.heroName, r.fame, r.you, r.yours] as const);
+
 describe("starting over", () => {
-  it("puts the new hero in the player's one row of the Hall of Fame, with fresh numbers", () => {
+  it("lets the new hero take the old one's row, from nothing, when the player lets it go", () => {
     const a = hero("prefsbs", "Prefsbs the First");
-    saves.save(a.id, 0, { v: 4 }, summary({ fame: 50, level: 9 }));
-    const b = heroes.startOver("prefsbs", "Prefsbs, Destroyer of Delayed Tasks", "mystic");
+    playTo("prefsbs", LEGACY_FRONT, { fame: 50, level: 9 });
+    const b = heroes.startOver("prefsbs", "Prefsbs, Destroyer of Delayed Tasks", "mystic", false);
     expect(b).toEqual({ id: a.id, heroName: "Prefsbs, Destroyer of Delayed Tasks", avatar: "mystic" });
     expect(saves.load(a.id)).toBeNull();
-    expect(saves.ranking("fame", a.id).rows).toEqual([]); // no game until the page saves the new one
-    saves.save(a.id, 0, { v: 4 }, summary());
-    expect(saves.ranking("fame", a.id).rows.map((r) => [r.heroName, r.fame, r.you])).toEqual([
-      ["Prefsbs, Destroyer of Delayed Tasks", 0, true],
+    expect(rowsOf("prefsbs")).toEqual([["Prefsbs, Destroyer of Delayed Tasks", 0, true, false]]);
+    expect(saves.ranking("fame").rows[0]).toMatchObject({ level: 1, front: 0 });
+  });
+
+  it("keeps a legacy for every hero past the first boss, with one hero in play", () => {
+    // odin's first hero beats the first boss and stays as a legacy...
+    hero("odin", "Odin Crushing House Chores");
+    playTo("odin", LEGACY_FRONT, { fame: 40 });
+    const second = heroes.startOver("odin", "Odin loves Football", "ranger", true);
+    // ...and so does his second, while he plays a third.
+    playTo("odin", LEGACY_FRONT + 3, { fame: 60 });
+    const third = heroes.startOver("odin", "Odin the Third", "sage", true);
+    playTo("odin", 1, { fame: 5 });
+    expect(third.id).not.toBe(second.id);
+    expect(heroes.heroOf("odin")).toEqual(third);
+    hero("freya", "Freya");
+    playTo("freya", 2, { fame: 10 });
+
+    expect(rowsOf("odin")).toEqual([
+      ["Odin loves Football", 60, false, true],
+      ["Odin Crushing House Chores", 40, false, true],
+      ["Freya", 10, false, false],
+      ["Odin the Third", 5, true, false],
+    ]);
+    // Anyone else sees the heroes, unmarked.
+    expect(rowsOf("freya").map(([name, , you, yours]) => [name, you, yours])).toEqual([
+      ["Odin loves Football", false, false],
+      ["Odin Crushing House Chores", false, false],
+      ["Freya", true, false],
+      ["Odin the Third", false, false],
+    ]);
+    // Only the hero in play has a game.
+    expect(db.prepare("SELECT count(*) AS n FROM saves").get()).toEqual({ n: 2 });
+    // A legacy's name stays taken, for its owner too.
+    expect(refusal(() => heroes.startOver("odin", "odin loves football", "knight", false)).status).toBe(409);
+    expect(refusal(() => heroes.createHero("john", "Odin Crushing House Chores", "knight")).status).toBe(409);
+    // Letting the third go replaces only the third.
+    heroes.startOver("odin", "Odin the Fourth", "knight", false);
+    expect(rowsOf("odin").map(([name]) => name)).toEqual([
+      "Odin loves Football",
+      "Odin Crushing House Chores",
+      "Freya",
+      "Odin the Fourth",
     ]);
   });
 
-  it("frees the old name, refuses another hero's, and may keep one's own", () => {
+  it("keeps no legacy before the first boss is beaten", () => {
+    hero("ana", "Ana");
+    playTo("ana", LEGACY_FRONT - 1, { fame: 20 });
+    const refused = refusal(() => heroes.startOver("ana", "Ana Again", "sage", true));
+    expect(refused.status).toBe(409);
+    expect(refused.message).toMatch(/first boss/);
+    // Nothing changed: the same hero, its game and its record.
+    expect(heroes.heroOf("ana")?.heroName).toBe("Ana");
+    expect(saves.load(heroes.heroOf("ana")!.id)).not.toBeNull();
+    expect(rowsOf("ana")).toEqual([["Ana", 20, true, false]]);
+  });
+
+  it("frees the old name when letting go, refuses another hero's, and may keep one's own", () => {
     hero("ana", "Ana");
     hero("bob", "Bob");
-    expect(refusal(() => heroes.startOver("ana", "BOB", "knight")).status).toBe(409);
+    expect(refusal(() => heroes.startOver("ana", "BOB", "knight", false)).status).toBe(409);
     expect(heroes.heroOf("ana")?.heroName).toBe("Ana"); // nothing changed
-    expect(heroes.startOver("ana", "ana", "ranger").heroName).toBe("ana");
-    heroes.startOver("ana", "Ana the Second", "ranger");
-    expect(heroes.startOver("bob", "Ana", "knight").heroName).toBe("Ana");
+    expect(heroes.startOver("ana", "ana", "ranger", false).heroName).toBe("ana");
+    heroes.startOver("ana", "Ana the Second", "ranger", false);
+    expect(heroes.startOver("bob", "Ana", "knight", false).heroName).toBe("Ana");
   });
 
   it("needs a hero to start over from", () => {
-    expect(refusal(() => heroes.startOver("nobody", "New", "knight")).status).toBe(404);
+    expect(refusal(() => heroes.startOver("nobody", "New", "knight", false)).status).toBe(404);
+  });
+});
+
+describe("users who leave Heimdall", () => {
+  it("leave their legacies in the Hall of Fame, and their games go", () => {
+    hero("odin", "Odin Crushing House Chores");
+    playTo("odin", LEGACY_FRONT, { fame: 40 });
+    heroes.startOver("odin", "Odin loves Football", "ranger", true);
+    playTo("odin", LEGACY_FRONT, { fame: 30 });
+    hero("freya", "Freya");
+    playTo("freya", 1);
+
+    expect(heroes.removeUnknownOwners(new Set(["freya", "john"]))).toEqual([
+      { owner: "odin", kept: ["Odin Crushing House Chores", "Odin loves Football"], deleted: [] },
+    ]);
+    expect(heroes.heroOf("odin")).toBeNull();
+    expect(rowsOf("freya").map(([name]) => name)).toEqual([
+      "Odin Crushing House Chores",
+      "Odin loves Football",
+      "Freya",
+    ]);
+    expect(
+      db.prepare("SELECT count(*) AS n FROM players WHERE owner IS NULL AND retired_at IS NOT NULL").get(),
+    ).toEqual({
+      n: 2,
+    });
+    expect(db.prepare("SELECT count(*) AS n FROM saves").get()).toEqual({ n: 1 }); // freya's
+    // A second start changes nothing.
+    expect(heroes.removeUnknownOwners(new Set(["freya", "john"]))).toEqual([]);
+    // If odin comes back, he starts a new hero, and the old ones aren't marked his.
+    hero("odin", "Odin Returns");
+    expect(rowsOf("odin").map(([name, , you, yours]) => [name, you, yours])).toEqual([
+      ["Odin Crushing House Chores", false, false],
+      ["Odin loves Football", false, false],
+      ["Freya", false, false],
+      ["Odin Returns", true, false],
+    ]);
+  });
+
+  it("take a hero in play that hadn't beaten the first boss with them", () => {
+    hero("odin", "Odin Crushing House Chores");
+    playTo("odin", LEGACY_FRONT, { fame: 40 });
+    heroes.startOver("odin", "Odin the Brief", "ranger", true);
+    playTo("odin", 2);
+    hero("john", "John");
+    expect(heroes.removeUnknownOwners(new Set(["freya"]))).toEqual([
+      { owner: "john", kept: [], deleted: ["John"] },
+      { owner: "odin", kept: ["Odin Crushing House Chores"], deleted: ["Odin the Brief"] },
+    ]);
+    expect(rowsOf().map(([name]) => name)).toEqual(["Odin Crushing House Chores"]);
+    expect(db.prepare("SELECT count(*) AS n FROM saves").get()).toEqual({ n: 0 });
+    // Their names are free again.
+    expect(hero("freya", "Odin the Brief").heroName).toBe("Odin the Brief");
   });
 });
 
@@ -202,7 +351,7 @@ describe("ranking", () => {
     expect(saves.ranking("fame").rows.map((r) => r.heroName)).toEqual(["bob", "ana", "cyd"]);
     expect(saves.ranking("level").rows.map((r) => r.heroName)).toEqual(["cyd", "bob", "ana"]);
     saves.save(a.id, 1, { v: 4 }, summary({ fame: 10, level: 5 }));
-    expect(saves.ranking("fame", a.id).rows.map((r) => [r.rank, r.heroName, r.you])).toEqual([
+    expect(saves.ranking("fame", "ana").rows.map((r) => [r.rank, r.heroName, r.you])).toEqual([
       [1, "ana", true],
       [2, "bob", false],
       [3, "cyd", false],
@@ -212,20 +361,18 @@ describe("ranking", () => {
   it("lists heroes without habits too, and never whose hero it is", () => {
     const a = hero("prefsbs", "Prefsbs, Destroyer of Delayed Tasks");
     saves.save(a.id, 0, { v: 4 }, summary({ habits: 0 }));
-    const ranking = saves.ranking("fame", a.id);
+    const ranking = saves.ranking("fame", "prefsbs");
     expect(ranking.rows.map((r) => r.heroName)).toEqual(["Prefsbs, Destroyer of Delayed Tasks"]);
     expect(ranking.you).toMatchObject({ rank: 1, you: true });
     expect(JSON.stringify(ranking)).not.toMatch(/"prefsbs"|owner/);
   });
 
   it("shows the top, and the player's own row below it", () => {
-    let last = 0;
     for (let i = 0; i <= RANKING_SIZE; i++) {
       const { id } = heroes.createHero(`player${i}`, `Hero ${i}`, "knight");
       saves.save(id, 0, { v: 4 }, summary({ fame: 1000 - i }));
-      last = id;
     }
-    const { rows, you } = saves.ranking("fame", last);
+    const { rows, you } = saves.ranking("fame", `player${RANKING_SIZE}`);
     expect(rows).toHaveLength(RANKING_SIZE);
     expect(you).toMatchObject({ rank: RANKING_SIZE + 1, heroName: `Hero ${RANKING_SIZE}`, you: true });
   });

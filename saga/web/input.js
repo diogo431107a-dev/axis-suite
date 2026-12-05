@@ -326,7 +326,7 @@ app.addEventListener("change", (e) => {
 // in place, so what was typed stays; the button is disabled while the server answers.
 const ACCOUNT_FORMS = {
   "create-hero-form": (v) => createHero(v.heroName, v.avatar || "knight"),
-  "hero-form": (v) => startOver(v.heroName, v.avatar || "knight"),
+  "hero-form": (v) => startOver(v.heroName, v.avatar || "knight", v.legacy === "keep"),
 };
 async function submitAccountForm(f) {
   const values = Object.fromEntries(new FormData(f));

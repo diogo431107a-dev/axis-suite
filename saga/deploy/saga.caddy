@@ -4,8 +4,6 @@
 	import axis_site
 
 	# The API checks every request with Heimdall itself, so Caddy only forwards it.
-	# Nothing else reaches the service: its /admin routes are for the owner's command line,
-	# on the server itself.
 	handle /api/* {
 		reverse_proxy 127.0.0.1:@PORT@
 	}

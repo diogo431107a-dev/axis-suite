@@ -15,7 +15,6 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "start": "node dist/server/index.js",
-    "admin": "node server/admin.ts",
     "dev": "concurrently -k -n web,server -c blue,green \"pnpm dev:web\" \"pnpm dev:server\"",
     "dev:web": "vite",
     "dev:server": "node --env-file-if-exists=dev.env --conditions=development --watch server/index.ts"

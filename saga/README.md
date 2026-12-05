@@ -15,11 +15,10 @@ The thinking behind the game is in `docs/`: the [philosophy](docs/philosophy.md)
 
 ```
 server/
-  index.ts           routes, /healthz, the owner's /admin routes
+  index.ts           routes, /healthz
   db.ts              SQLite schema and migrations (PRAGMA user_version)
-  heroes.ts          each player's hero: its name and look
-  saves.ts           each player's saved game, and the ranking
-  admin.ts           the owner's command line
+  heroes.ts          the heroes: each player's hero in play and their legacies
+  saves.ts           the saved games, and the ranking
 web/
   data.js            every balance number (TUNE), attributes, classes, foes, items, statuses
   grids.js           the pixel art: sprite grids, props, battle backgrounds
@@ -65,22 +64,18 @@ deploy/
 
 **New players** start with an empty roster, some gold and a starter bag. The camp asks for their first habit before they can fight.
 
-**The Hall of Fame** lists every hero, the top 100 by fame (ties by level) or by level (ties by fame), and a player also sees their own row below. Like everything in Saga, only signed-in users can see it. It shows heroes, never whose they are: a Heimdall username is half of someone's sign-in, so the only username Saga ever sends to a page is the player's own, for their Account page. With every save the page also sends the numbers the ranking sorts by (level, fame, furthest foe, dragons). The server keeps them in columns next to the game, so ranking never needs to read the saved games.
+**The Hall of Fame** lists every hero, legacies too, the top 100 by fame (ties by level) or by level (ties by fame), and a player also sees their own row below. Their legacies are marked _(your legacy)_, for them only. Like everything in Saga, only signed-in users can see it. It shows heroes, never whose they are: a Heimdall username is half of someone's sign-in, so the only username Saga ever sends to a page is the player's own, for their Account page. With every save the page also sends the numbers the ranking sorts by (level, fame, furthest foe, dragons). The server keeps them on the hero's row, its record, so ranking never needs to read the saved games, and the record outlives the game.
 
-**Players and heroes.** Who is signed in comes from Heimdall, on every request; Saga has no accounts, passwords or sessions of its own. A player's first visit asks for their hero: a name of up to 40 letters, unique in any case (_Prefsbs, Destroyer of Delayed Tasks_), and a look. The Account page shows which Heimdall account the hero belongs to; signing in and out happens in Heimdall. **Start over** goes back to the hero screen: a new hero, with a new name and look, takes the player's one row in the Hall of Fame, and the old game goes, with the old name free for anyone. Nothing in Saga deletes a hero: once a player has a name, they stay in the Hall of Fame. Only removing a user from Heimdall deletes their hero and game, the next time Saga starts, as in every module.
+**Players and heroes.** Who is signed in comes from Heimdall, on every request; Saga has no accounts, passwords or sessions of its own. A player's first visit asks for their hero: a name of up to 40 letters, unique in any case (_Prefsbs, Destroyer of Delayed Tasks_), and a look. The Account page shows which Heimdall account the hero belongs to; signing in and out happens in Heimdall.
 
-## The owner's commands
+A player has one hero in play at a time. **Start over** goes back to the hero screen, for a new hero with a new name and look, and the old game goes. If the old hero has beaten the first boss (the Cellar Meadows' sixth foe), the player chooses what becomes of it:
 
-On the server, as root:
+- **Keep it as a legacy.** It stays in the Hall of Fame as it is, and the new hero gets a row of its own. A player can keep any number of legacies, one per hero, each past the first boss: _Odin Crushing House Chores_ and _Odin loves Football_ both stay while Odin plays a third.
+- **Let it go.** The new hero takes its row, from nothing, and the old name is free for anyone. For a game that was only a try.
 
-```bash
-sudo node /opt/saga/dist/server/admin.js players              # every player with a hero: their Heimdall username, hero, level, fame
-sudo node /opt/saga/dist/server/admin.js rename-hero ana Ana the Bold   # e.g. a name that shouldn't be in the Hall of Fame
-```
+A hero that hasn't beaten the first boss leaves no legacy: the new hero takes its row. The rule keeps the Hall of Fame from filling with heroes made only to be dropped. Nothing in Saga deletes or renames a legacy, and its name stays taken. A player who doesn't like their hero's name starts over.
 
-The commands ask the running service, which is the only thing that writes the database. On every start, the service writes a fresh token to `/var/lib/saga/admin.token`, and only root can read that file. The commands send that token to `http://127.0.0.1:3011/admin/…`. Caddy forwards only `/api`, so these routes can't be reached from outside.
-
-Players are named by their Heimdall username. In development: `pnpm --filter saga admin players`.
+**Removed users.** A record belongs to the Hall of Fame, not to the person who earned it. When a user is removed from Heimdall's `users.ts`, the next time Saga starts it deletes their saved game (it holds their habits and tasks) and takes their username off every hero of theirs (it becomes empty, `NULL`). Their legacies stay in the Hall of Fame, and so does their hero in play if it has beaten the first boss, now as a legacy; one that hasn't is deleted. This is Saga's exception to the suite's rule that a removed user leaves nothing behind. Renaming a user counts as removing them: their heroes become legacies with no owner, and they start a new hero.
 
 ## Development
 
@@ -88,7 +83,7 @@ Players are named by their Heimdall username. In development: `pnpm --filter sag
 pnpm dev                   # every module; Saga at http://127.0.0.1:5183, the API on 127.0.0.1:3011
 ```
 
-Saga needs Heimdall running to sign in, so start it with the rest of the suite. Sign in as one of Heimdall's demo users (`odin`, `freya`, `john`). Data goes in `data/saga.db`, and `dev.env` lists the users whose heroes are kept. In development, a strip of tools under each page adds gold, defeats the current foe and so on. Those tools change the saved game. They are left out of the production build, because the Hall of Fame is shared by every player.
+Saga needs Heimdall running to sign in, so start it with the rest of the suite. Sign in as one of Heimdall's demo users (`odin`, `freya`, `john`). Data goes in `data/saga.db`, and `dev.env` lists the Heimdall users, so anyone else is forgotten as on a server. In development, a strip of tools under each page adds gold, defeats the current foe and so on. Those tools change the saved game. They are left out of the production build, because the Hall of Fame is shared by every player.
 
 **Changing the game.** The balance numbers are all in `TUNE` in `web/data.js`. If a change reshapes the state object (a new field that old saves won't have, a renamed one), raise `GAME_VERSION` in `web/rules/save.js` and add a step to `MIGRATIONS` beside it that upgrades an older save. Saves are upgraded when they are loaded.
 
@@ -98,4 +93,4 @@ Saga needs Heimdall running to sign in, so start it with the rest of the suite. 
 sudo bash deploy/install.sh saga
 ```
 
-With a real domain, `saga.<domain>` needs a DNS record first, unless there is a wildcard. Every hero and saved game is in `/var/lib/saga/saga.db`. Back it up with the service stopped, as for every module (see the [suite README](../README.md#operating-it)).
+With a real domain, `saga.<domain>` needs a DNS record first, unless there is a wildcard. Every hero, legacy and saved game is in `/var/lib/saga/saga.db`. Back it up with the service stopped, as for every module (see the [suite README](../README.md#operating-it)).
