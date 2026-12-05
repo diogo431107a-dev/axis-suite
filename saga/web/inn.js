@@ -1,9 +1,12 @@
 import { INN, TIERS } from "./data.js";
-import { dur, tween, wait } from "./battle.js";
-import { enemyDef, innCost, innNeeded, isKO, partyUnits, restAtInn } from "./rules.js";
+import { innCost, innNeeded, restAtInn } from "./rules/camp.js";
+import { enemyDef, isKO, partyUnits } from "./rules/core.js";
+import { dur, tween, wait } from "./scene.js";
 import { play } from "./sound.js";
 import { SH, SW, clerkSprite, heroSprite, paintAtFeet } from "./sprites.js";
-import { RM, esc, render, state } from "./views.js";
+import { state } from "./state.js";
+import { render } from "./views.js";
+import { RM, esc } from "./views/parts.js";
 
 /* =====================================================================
    THE INN — a room, the innkeeper behind the counter, a word on the price, and a night's rest

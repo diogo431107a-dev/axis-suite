@@ -1,6 +1,6 @@
 # In-game help
 
-The text of the help behind the **?** at the top of every screen (`helpHtml` in `web/views.js`). It gives just enough to get the game rolling and leaves everything else to discovery or the [manual](manual.md). Change the two together.
+The text of the help behind the **?** at the top of every screen (`helpHtml` in `web/views/picker.js`). It gives just enough to get the game rolling and leaves everything else to discovery or the [manual](manual.md). Change the two together.
 
 ---
 

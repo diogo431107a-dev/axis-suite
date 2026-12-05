@@ -4,6 +4,9 @@ What changed in Saga, newest first. Each version is tagged in git as `saga-v<ver
 
 ## Unreleased
 
+- **Fix:** Development only: Saga's code is split into smaller files by topic: the rules in `web/rules/`, each screen in `web/views/`, and the battle's canvas in `web/scene.js`. Nothing changes in play.
+- **Fix:** **Sign out** now really signs you out. Before, the server never ended the session, so reloading the page signed you straight back in.
+
 ## 3.0.0 — 2026-12-04
 
 - **Major:** A turn of battle is planned first, then played out. The game asks each companion in turn what it will do, with a box in its colour around the one being asked: **A** Attack, **S** Spell, **I** Item, **G** Guard, **Space** Skip, **P** and **N** to go back and forth and change a decision, **1–5** to jump to a companion, **Enter** to end the turn, **R** to run. In the Spell and Item lists, the arrow keys move and Enter picks. Nothing happens while you plan. When everyone has a decision (or on Enter) the decisions play out in party order, then the foe takes its turn, and the battle log updates once. Keys 1 to 5 no longer attack at once.

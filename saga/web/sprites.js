@@ -1,7 +1,8 @@
 import { ANGELS, ATTR, AVATARS, CLASSES, ENEMY_BY_KEY, INN, ITEMS, SKINS } from "./data.js";
 import { BGS, GRIDS, HAND, PROPS, PROP_PAL } from "./grids.js";
-import { findHabit } from "./rules.js";
-import { RM, state } from "./views.js";
+import { findHabit } from "./rules/core.js";
+import { state } from "./state.js";
+import { RM } from "./views/parts.js";
 
 /* =====================================================================
    SPRITES — grids → resolved pixel cells (cached) → painted at any scale
