@@ -4,8 +4,8 @@ What changed in Valhalla 2, newest first. Each version is tagged in git as `valh
 
 ## Unreleased
 
-- A Haiku chat no longer asks the API for a fallback model. Haiku has none, so nothing changes in
-  what you get back, but **Inspect** no longer shows a fallback request that could never do anything.
+- A Haiku chat no longer asks the API for a fallback model, which it doesn't have. Nothing changes in
+  what you get back.
 
 ## 0.0.68 — 2026-12-05
 
