@@ -8,7 +8,10 @@ Two things are chosen when a companion is created:
   xAI and OpenAI have different usage policies, so they never mix: **everything a Grok companion
   asks goes to xAI, everything a GPT companion asks goes to OpenAI, everything a Claude companion
   asks goes to Anthropic**, its memory model included. A request for a model of another API is
-  refused, not sent.
+  refused, not sent, and so is a model id that doesn't start `claude-`, `grok-` or `gpt-`. Pictures
+  and voices are apart from this: any companion can have its pictures made by Grok Imagine or OpenAI,
+  or be read in a Grok voice, and what those need then goes to them
+  (see [Scenes, pictures and speech](scenes-pictures-speech.md)).
 - **With or without memory.** A Claude companion keeps the choice for good. A Grok or GPT companion
   made without memory can have it turned on later (see [Turning memory on](#turning-memory-on)), but
   never off.

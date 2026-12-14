@@ -67,10 +67,10 @@ when you ask.
 The dialog shows the scene the prompt was drawn from; **Correct the scene** opens it, and the prompt
 can then be written again from the correction.
 
-The prompt opens in a dialog for you to change, with a note for Claude ("at sunset", "from behind")
+The prompt opens in a dialog for you to change, with a note to the model that writes it ("at sunset", "from behind")
 if you want it written again. **Make the picture** sends it to the companion's engine. CivitAI makes
 it on the companion's SDXL checkpoint with its picture settings, at a size
-SDXL was trained on for the shape Claude chose. It takes a few seconds to a minute; the picture
+SDXL was trained on for the shape that model chose. It takes a few seconds to a minute; the picture
 appears under its message when it is done, only on that branch of the chat.
 
 **Picture settings** are under **Pictures** on the companion's page. **Checkpoint** is the SDXL
@@ -133,8 +133,8 @@ Each companion's **Pictures** page, from its own page, has two shelves: **Profil
 there from the profile alone, and **Chat pictures**, each naming the chat it came from. Any picture
 can be opened full size, made again from the same prompt (the dialog shows the seed, and the dice
 rolls a new one), or deleted. Under each picture are the steps, CFG, sampler, clip skip and seed it
-was made with. How Claude
-writes the prompts is one of the companion's own texts, **Picture instructions**, which you can
+was made with. How the
+prompts are written is one of the companion's own texts, **Picture instructions**, which you can
 rewrite like the others.
 
 Pictures are files on the server's disk, read from there each time they are shown. A deleted chat
@@ -145,7 +145,7 @@ leaves its pictures in the gallery; a deleted companion takes its pictures with 
 A companion's replies can be read aloud, by Azure AI Speech's neural voices or by Grok's voices
 (xAI's text to speech). Azure reads on the server's Azure Speech key, Grok on the same xAI key Grok
 companions answer with; a server with only one of the keys offers only that one's voices. Any
-companion can choose either, Claude or Grok alike.
+companion can choose either, Claude, Grok or GPT alike.
 
 - **Each companion has its own voice.** Under **Voice** on a companion's page you can choose any of
   Grok's voices (listed first, two dozen or so: Eve, Ara, Rex, Leo, Sal…) or any of the voices

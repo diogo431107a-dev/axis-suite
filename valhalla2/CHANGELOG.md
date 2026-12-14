@@ -4,6 +4,15 @@ What changed in Valhalla 2, newest first. Each version is tagged in git as `valh
 
 ## Unreleased
 
+- **Let another model answer if this one declines** can be changed on a Haiku companion whose memory
+  model has another model to go to, and says it applies to memory. It was greyed out and said it did
+  nothing, though it was on for memory.
+- A GPT companion's Effort hint no longer talks about Haiku.
+- A GPT companion's chat now takes a fresh look at memory after half an hour away, not an hour, and
+  neither GPT nor Grok follows Claude's **Keep the cache for** any more.
+- A model typed in by hand has to start `claude-`, `grok-` or `gpt-`, in lower case. Before, a
+  mistyped one such as `GPT-6-luna` made a Claude companion and sent its profile to Anthropic.
+
 ## 0.0.71 — 2026-12-05
 
 - A Haiku chat no longer asks the API for a fallback model, which it doesn't have. Nothing changes in

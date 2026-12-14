@@ -55,6 +55,16 @@ export function renderMemory(
 
 const TTL_MS = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
 
+/**
+ * How long the prompt cache holds a companion's chats. Only Claude's is chosen ("Keep the cache
+ * for"). OpenAI's lasts half an hour; xAI doesn't say, so an hour is taken.
+ */
+const cacheLifetime = (companion: Companion): number => {
+  if (companion.provider === "openai") return 30 * 60_000;
+  if (companion.provider === "xai") return TTL_MS["1h"];
+  return TTL_MS[companion.settings.cacheTtl];
+};
+
 /** Takes a fresh snapshot of the companion's memory for a chat, and keeps it there. */
 export function refreshSnapshot(db: DatabaseSync, memory: Memory, chatId: string, companion: Companion): string {
   const { mode } = db.prepare("SELECT mode FROM chats WHERE id = ?").get(chatId) as { mode: ChatMode };
@@ -85,7 +95,7 @@ export function snapshotFor(
     last_activity_at: string;
   };
   const idle = now - Date.parse(row.last_activity_at);
-  if (row.memory_snapshot !== null && idle < TTL_MS[companion.settings.cacheTtl]) return row.memory_snapshot;
+  if (row.memory_snapshot !== null && idle < cacheLifetime(companion)) return row.memory_snapshot;
   return refreshSnapshot(db, memory, chatId, companion);
 }
 

@@ -64,12 +64,14 @@ export function whole(value: unknown, min: number, max: number, what: string): n
 }
 
 /**
- * A model id. Anything the API accepts is allowed, not only the names in the picker: choosing the
- * model is yours to make, and Valhalla 2 has no business narrowing it.
+ * A model id. Anything an API accepts is allowed, not only the names in the picker: choosing the
+ * model is yours to make. It has to start as one of the three APIs' ids do, since that is what
+ * says where it is sent (providerOf), and a mistyped one must not take a profile to another API.
  */
 export function model(value: unknown): string {
   const name = required(value, 120, "The model");
   if (!/^[A-Za-z0-9._@-]+$/.test(name)) invalid("That model id isn't valid");
+  if (!/^(claude|grok|gpt)-/.test(name)) invalid("A model id starts claude-, grok- or gpt-, in lower case");
   return name;
 }
 

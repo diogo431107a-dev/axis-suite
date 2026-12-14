@@ -99,6 +99,16 @@ describe("Claude or Grok, with or without memory", () => {
     ).toThrow(/How much of the chat/);
   });
 
+  it("refuses a model id that doesn't say whose API it is", () => {
+    const { companions } = setup();
+    for (const model of ["GPT-6-luna", "Grok-4.7", "o4-mini"]) {
+      expect(() => companions.save("comp-0001", { name: "Hrothgar", settings: { model } })).toThrow(
+        /starts claude-, grok- or gpt-/,
+      );
+    }
+    expect(companions.list()).toEqual([]);
+  });
+
   it("lets a Claude companion move between Claude models, never to Grok", () => {
     const { companions } = setup();
     companions.save("comp-0001", { name: "Hrothgar", settings: { model: "claude-haiku-5-5" } });
