@@ -38,10 +38,14 @@ function scriptedModel(steps: (request: MemoryRunRequest) => Command[], end: Par
   return { run, asked };
 }
 
-function setup() {
+function setup(model = DEFAULT_SETTINGS.model) {
   const db = openDatabase(":memory:");
   const companions = createCompanions(db, "odin", DEFAULT_SETTINGS);
-  const companion = companions.save("comp-0001", { name: "Wealhtheow", profile: "<personality>Queen.</personality>" });
+  const companion = companions.save("comp-0001", {
+    name: "Wealhtheow",
+    profile: "<personality>Queen.</personality>",
+    settings: { model },
+  });
   const chats = createChats(db, "odin", companions, 5);
   chats.create({ id: "chat-0001", companionId: companion.id });
   const memory = createMemory(db, LIMITS);
@@ -479,6 +483,16 @@ describe("the memory a chat sees", () => {
     memory.write(companion.id, "user.md", "# The user\n- New fact.\n", { op: "manual_edit", source: "manual" });
     const later = Date.now() + 2 * 60 * 60_000;
     expect(snapshotFor(db, memory, "chat-0001", companion, later)).not.toBe(first);
+  });
+
+  it("is taken again after half an hour on GPT, whatever the Claude cache setting says", () => {
+    const { db, companion, memory } = setup("gpt-6-luna");
+    const first = snapshotFor(db, memory, "chat-0001", companion);
+    memory.write(companion.id, "user.md", "# The user\n- New fact.\n", { op: "manual_edit", source: "manual" });
+    const after = (minutes: number) => snapshotFor(db, memory, "chat-0001", companion, Date.now() + minutes * 60_000);
+    expect(companion.settings.cacheTtl).toBe("1h");
+    expect(after(20)).toBe(first);
+    expect(after(40)).not.toBe(first);
   });
 });
 

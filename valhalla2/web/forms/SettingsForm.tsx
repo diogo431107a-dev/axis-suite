@@ -100,8 +100,8 @@ function ModelField({
         ) : null
       ) : (
         <span className="mt-1 block text-xs text-faint">
-          Any model id the API accepts. Valhalla 2 sends it as you typed it
-          {offered.length > 1 ? ": an id starting grok- goes to xAI, gpt- to OpenAI, any other to Claude." : "."}
+          Any model id the API accepts, sent as you typed it. It starts {either(offered.map((one) => PREFIXES[one]))},
+          in lower case{offered.length > 1 ? ", which says whose API it goes to." : "."}
         </span>
       )}
     </Field>
@@ -200,6 +200,10 @@ export function SettingsForm({
   const onGrok = api === "xai";
   /** Grok and GPT: no cache lifetime, stop sequences applied by Valhalla 2, no fallback. */
   const responses = api !== "anthropic";
+  // Which of the two can be handed on: a Haiku chat may still have a memory model that can.
+  const chatFallback = hasFallback(settings.model);
+  const memoryFallback = memory && hasFallback(settings.memoryModel);
+  const anyFallback = chatFallback || memoryFallback;
 
   /**
    * A new chat model. Moving a new companion to Grok or GPT makes its memory, tone and scene models
@@ -257,7 +261,9 @@ export function SettingsForm({
           hint={effortHint(
             api,
             "a reply",
-            "How much thinking goes into a reply, and so what it costs. Haiku does well on high; a dearer model often needs less.",
+            api === "openai"
+              ? "How much thinking goes into a reply, and so what it costs. A dearer model often needs less."
+              : "How much thinking goes into a reply, and so what it costs. Haiku does well on high; a dearer model often needs less.",
           )}
         >
           <select
@@ -382,20 +388,22 @@ export function SettingsForm({
       </Field>
 
       {responses ? null : (
-        <label className={`flex items-start gap-2 text-sm ${hasFallback(settings.model) ? "" : "opacity-60"}`}>
+        <label className={`flex items-start gap-2 text-sm ${anyFallback ? "" : "opacity-60"}`}>
           <input
             type="checkbox"
             className="mt-1"
             checked={settings.fallbacks}
-            disabled={!hasFallback(settings.model)}
+            disabled={!anyFallback}
             onChange={(e) => set("fallbacks", e.target.checked)}
           />
           <span>
             Let another model answer if this one declines
             <span className="mt-0.5 block text-xs text-faint">
-              {hasFallback(settings.model)
+              {chatFallback
                 ? "Valhalla 2 adds no filter of its own either way. This only decides whether a turn the API declines gets a second chance on another model before it comes back to you."
-                : "The API has no other model to hand a declined Haiku turn to, so this does nothing here."}
+                : memoryFallback
+                  ? "The API has no other model to hand a declined Haiku turn to, so this does nothing for replies. It does apply to memory: whether a declined memory run gets a second chance on another model."
+                  : "The API has no other model to hand a declined Haiku turn to, so this does nothing here."}
             </span>
           </span>
         </label>

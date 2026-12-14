@@ -16,7 +16,7 @@ differently: see the same page.
 flowchart TD
     chat["A chat: its selected path,<br/>your swipe reasons and likes"]
     when{"Quiet 30 min · Remember now ·<br/>oldest turns slide out ·<br/>a new chat opens"}
-    run["The memory model<br/>(Sonnet 5.5, or the Grok model)<br/>works on a copy of the files<br/>with the memory tool"]
+    run["The memory model<br/>(Sonnet 5.5, or a Grok or GPT model)<br/>works on a copy of the files<br/>with the memory tool"]
     keep{"Finished?"}
     files[("The memory files<br/>every version kept")]
     snap["Each chat's snapshot:<br/>memory frozen into its system prompt"]
@@ -81,8 +81,8 @@ happened", and brings the files up to date.
 It does that with Anthropic's **memory tool**: `view`, `create`, `str_replace`, `insert`, `delete`
 and `rename` on paths under `/memories`. Valhalla 2 carries the commands out against the database
 rather than a folder, and answers the way the tool's documentation says, so the model reads what it
-expects. Every command, done or refused, is written to a log (`memory_ops`). A Grok memory model
-gets the same commands as a function, carried out the same way.
+expects. Every command, done or refused, is written to a log (`memory_ops`). A Grok or GPT memory
+model gets the same commands as a function, carried out the same way.
 
 **You** write memory on the Memory page. An edit or delete there is recorded as a manual change
 (`manual`) and takes effect the next time a chat takes a fresh look at memory (see
@@ -329,14 +329,17 @@ exact system prompt. If memory changed under a chat mid-conversation (another ch
 say), every turn after would lose both. So a chat keeps the memory it started with, stored with the
 chat, and takes a fresh look only when its prompt changes anyway, or nothing cached would be lost:
 
-| A chat takes a fresh look…                                  | because                                                      |
-| ----------------------------------------------------------- | ------------------------------------------------------------ |
-| on its first turn                                           | it has no snapshot yet                                       |
-| after sitting longer than its cache lasts (5 min or 1 hour) | the cache is cold anyway                                     |
-| when its oldest turns slide out                             | the start of what is sent changes anyway                     |
-| after its mode changes                                      | the mode line changed                                        |
-| after you pin or unpin a message in it                      | the pins changed. Other chats see the pin at their next look |
-| after you add or remove a topic to leave alone              | every chat of the companion, at its next turn                |
+| A chat takes a fresh look…                            | because                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------ |
+| on its first turn                                     | it has no snapshot yet                                       |
+| after sitting longer than its cache lasts (see below) | the cache is cold anyway                                     |
+| when its oldest turns slide out                       | the start of what is sent changes anyway                     |
+| after its mode changes                                | the mode line changed                                        |
+| after you pin or unpin a message in it                | the pins changed. Other chats see the pin at their next look |
+| after you add or remove a topic to leave alone        | every chat of the companion, at its next turn                |
+
+How long the cache lasts is the companion's **Keep the cache for** on Claude (5 minutes or 1 hour).
+GPT and Grok cache by themselves: half an hour is taken for GPT, an hour for Grok.
 
 Edits you make to the files on the Memory page, and what the memory model writes, reach a chat at
 its next fresh look, like everything else.
@@ -443,23 +446,24 @@ rewrote its instructions. It is also how a Grok or GPT companion without memory 
 All of these have defaults. They are set in `dev.env` and `deploy/valhalla2.service` (see
 [Settings](../README.md#settings)).
 
-| Setting                         | Default    | What it does                                                                                                    |
-| ------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| `MEMORY_MODEL`                  | Sonnet 5.5 | the memory model a new Claude companion starts with (each can change it); a Grok one starts with its chat model |
-| `VALHALLA_IDLE_MINUTES`         | 30         | how long a chat is quiet before it is folded into memory                                                        |
-| `VALHALLA_WINDOW_TOKENS`        | 20000      | about how much of a chat is sent each turn                                                                      |
-| `VALHALLA_GROK_WINDOW_TOKENS`   | 60000      | the same, for a Grok companion with memory                                                                      |
-| `VALHALLA_OPENAI_WINDOW_TOKENS` | 60000      | the same, for a GPT companion with memory                                                                       |
-| `VALHALLA_WINDOW_CHUNK`         | 10         | how many exchanges slide out at once                                                                            |
-| `VALHALLA_MEMORY_FILE_KB`       | 8          | the largest a memory file may be                                                                                |
-| `VALHALLA_MEMORY_STORY_KB`      | 16         | the largest `story/recent.md` and `story/arcs.md` may be                                                        |
-| `VALHALLA_MEMORY_FILES`         | 20         | how many files a companion's memory may have                                                                    |
-| `VALHALLA_MEMORY_ITERATIONS`    | 16         | the most requests one run may make                                                                              |
-| `VALHALLA_CLEANUP_EVERY`        | 10         | runs from chats between two tidy-ups                                                                            |
-| `VALHALLA_CLEANUP_DAYS`         | 7          | …or days, if memory changed at all                                                                              |
+| Setting                         | Default    | What it does                                                                                                           |
+| ------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `MEMORY_MODEL`                  | Sonnet 5.5 | the memory model a new Claude companion starts with (each can change it); a Grok or GPT one starts with its chat model |
+| `VALHALLA_IDLE_MINUTES`         | 30         | how long a chat is quiet before it is folded into memory                                                               |
+| `VALHALLA_WINDOW_TOKENS`        | 20000      | about how much of a chat is sent each turn                                                                             |
+| `VALHALLA_GROK_WINDOW_TOKENS`   | 60000      | the same, for a Grok companion with memory                                                                             |
+| `VALHALLA_OPENAI_WINDOW_TOKENS` | 60000      | the same, for a GPT companion with memory                                                                              |
+| `VALHALLA_WINDOW_CHUNK`         | 10         | how many exchanges slide out at once                                                                                   |
+| `VALHALLA_MEMORY_FILE_KB`       | 8          | the largest a memory file may be                                                                                       |
+| `VALHALLA_MEMORY_STORY_KB`      | 16         | the largest `story/recent.md` and `story/arcs.md` may be                                                               |
+| `VALHALLA_MEMORY_FILES`         | 20         | how many files a companion's memory may have                                                                           |
+| `VALHALLA_MEMORY_ITERATIONS`    | 16         | the most requests one run may make                                                                                     |
+| `VALHALLA_CLEANUP_EVERY`        | 10         | runs from chats between two tidy-ups                                                                                   |
+| `VALHALLA_CLEANUP_DAYS`         | 7          | …or days, if memory changed at all                                                                                     |
 
 **Cost.** A run makes several requests in a row, and each re-reads the one before it from the cache,
-so only what is new in a step costs full price: a few cents a run on Sonnet or Grok. Memory in a chat is a
+so only what is new in a step costs full price: a few cents a run on Sonnet or Grok, a fraction of a
+cent on GPT-6 Luna. Memory in a chat is a
 few thousand tokens sent with every turn, but it sits in the cached part of the prompt.
 
 ## Where this differs from the memory brief
